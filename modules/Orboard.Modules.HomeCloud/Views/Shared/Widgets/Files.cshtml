@@ -1,0 +1,47 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+@{
+  var files = Model.Files as Orboard.Modules.HomeCloud.Models.FilesWidgetViewModel;
+}
+<div class="files">
+  @if (files is null || !string.IsNullOrWhiteSpace(files.Error))
+  {
+    <div class="error" hx-get="/w/@Model.Instance.Id" hx-target="#w-@Model.Instance.Id" hx-trigger="every 5s">
+      <p class="error" role="alert">@(files?.Error ?? "Der Dateibereich ist nicht verfügbar.")</p>
+      <a class="button" href="/files" hx-get="/w/@Model.Instance.Id" hx-target="#w-@Model.Instance.Id">Erneut versuchen</a>
+    </div>
+  }
+  else
+  {
+    <ul class="files notes">
+      @foreach (var entry in files.Entries)
+      {
+        var directoryUrl = "/files?dir=" + System.Uri.EscapeDataString(entry.Path);
+        <li>
+          <a class="file" href="@(entry.IsDirectory ? directoryUrl : "/files/raw?path=" + System.Uri.EscapeDataString(entry.Path))">
+            <span class="file-icon" aria-hidden="true">@(entry.IsDirectory ? "📁" : "📄")</span>
+            <span class="name">@entry.Name</span>
+          </a>
+          @if (entry.Protected)
+          {
+            <span class="hint" title="Vor Änderungen wird nachgefragt">geschützt</span>
+          }
+          <span class="hint size">@entry.SizeText</span>
+        </li>
+      }
+      @if (files.Entries.Count == 0)
+      {
+        <li class="hint">Dieser Ordner ist leer.</li>
+      }
+    </ul>
+    @if (!string.IsNullOrWhiteSpace(files.SpaceText))
+    {
+      <p class="hint disk-space">@files.SpaceText
+        @if (files.SpacePercent is int percent)
+        {
+          <progress max="100" value="@percent" aria-label="Belegter Speicherplatz">@percent %</progress>
+        }
+      </p>
+    }
+  }
+  <p><a class="button" href="/files">Dateien öffnen</a></p>
+</div>

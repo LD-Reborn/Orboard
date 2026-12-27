@@ -1,0 +1,30 @@
+@model Orboard.Modules.HomeCloud.Models.CalendarSettingsViewModel
+<div class="event-form">
+  @if (Model.Notice is not null) { <p role="status">@Model.Notice</p> }
+  <form class="event-form" method="post" action="@Model.Path/settings">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="_method" value="PUT">
+    <h3>Feiertage und Ferien</h3>
+    <label>Bundesland
+      <select name="state">
+        <option value="">Nur bundesweite Feiertage</option>
+        @foreach (var state in Model.States)
+        {
+          <option value="@state.Code" selected="@(state.Code == Model.State)">@state.Name</option>
+        }
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" name="special" value="1" checked="@Model.Special"> Besondere Tage wie Muttertag, Advent oder Zeitumstellung</label>
+    <label class="check"><input type="checkbox" name="school" value="1" checked="@Model.School"> Schulferien</label>
+    <p class="hint">Schulferien kommen von <a href="https://www.openholidaysapi.org/" rel="noreferrer">OpenHolidays</a>. Der Dienst erfährt nur Bundesland und Zeitraum.</p>
+    <p class="actions"><button class="primary" type="submit">Speichern</button> <a href="@Model.Path">Zurück</a></p>
+  </form>
+  <div class="event-form">
+    <h3>Import und Export</h3>
+    <form class="event-form" method="post" action="@Model.Path/import" enctype="multipart/form-data">
+      @Html.AntiForgeryToken()
+      <label>Termine aus einer .ics-Datei übernehmen <input type="file" name="file" accept=".ics,text/calendar" required></label>
+      <p class="actions"><button type="submit">Importieren</button> <a class="button" href="@Model.Path/export" download>Alle Termine als .ics herunterladen</a></p>
+    </form>
+  </div>
+</div>

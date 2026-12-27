@@ -1,0 +1,57 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+@{
+  var item = Model.Event ?? new Orboard.Modules.HomeCloud.Models.CalendarEvent();
+  var details = Model.EventDetails;
+  var start = details?.LocalStart ?? item.StartsAt.LocalDateTime;
+  var end = details?.LocalEnd ?? item.EndsAt?.LocalDateTime ?? start.AddHours(1);
+  var allDay = details?.AllDay ?? item.AllDay;
+  var recurrence = details?.Recurrence ?? item.Recurrence;
+  var recurrenceRule = details?.RecurrenceRule ?? item.RecurrenceRule;
+  var until = details?.Until?.LocalDateTime ?? item.Until?.LocalDateTime;
+  var formEnd = allDay ? end.AddDays(-1) : end;
+  var action = $"{Model.Path}/calendar/events{(item.Id == 0 ? "" : $"/{item.Id}")}";
+}
+<form class="event-form" method="post" action="@action">
+  @Html.AntiForgeryToken()
+  @if (item.Id != 0) { <input type="hidden" name="_method" value="PUT"> }
+  <input type="hidden" name="etag" value="@item.Etag">
+  <input type="hidden" name="day" value="@Model.Day">
+  <input type="hidden" name="key" value="@Model.Occurrence">
+  <label>Titel <input name="title" value="@(details?.Title ?? item.Title)" maxlength="200" required></label>
+  <label>Ort <input name="location" value="@(details?.Location ?? item.Location)" maxlength="500"></label>
+  <label>Beschreibung <textarea name="description" rows="2">@(details?.Description ?? item.Description)</textarea></label>
+  <label>Ganztägig <input type="checkbox" name="allDay" value="true" checked="@allDay"></label>
+  <label>Beginn <input type="date" name="start_date" value="@start.ToString("yyyy-MM-dd")" required></label>
+  <label>Beginn Uhrzeit <input type="time" name="start_time" value="@start.ToString("HH:mm")"></label>
+  <label>Ende <input type="date" name="end_date" value="@formEnd.ToString("yyyy-MM-dd")" required></label>
+  <label>Ende Uhrzeit <input type="time" name="end_time" value="@formEnd.ToString("HH:mm")"></label>
+  <label>Wiederholung
+    <select name="repeat">
+      <option value="never" selected="@(recurrence == "never")">Nie</option>
+      <option value="daily" selected="@(recurrence == "daily")">Täglich</option>
+      <option value="weekly" selected="@(recurrence == "weekly")">Wöchentlich</option>
+      <option value="biweekly" selected="@(recurrence == "biweekly")">Alle zwei Wochen</option>
+      <option value="monthly" selected="@(recurrence == "monthly")">Monatlich</option>
+      <option value="yearly" selected="@(recurrence == "yearly")">Jährlich</option>
+      <option value="custom" selected="@(recurrence == "custom")">Individuelle Regel (unverändert)</option>
+    </select>
+  </label>
+  <label>RRULE (nur bei individueller Regel) <input name="recurrenceRule" value="@recurrenceRule"></label>
+  <label>Letzter Tag <input type="date" name="until" value="@until?.ToString("yyyy-MM-dd")"></label>
+  <p class="actions">
+    <button type="submit">Termin speichern</button>
+    <a href="@Model.Path/calendar@(string.IsNullOrEmpty(Model.Day) ? "" : $"?day={Model.Day}")">Abbrechen</a>
+    @if (item.Id != 0 && !string.IsNullOrEmpty(Model.Occurrence))
+    {
+      <button type="button" hx-post="@Model.Path/calendar/events/@item.Id/exclude"
+        hx-vals='{"etag": "@item.Etag", "occurrence": "@Model.Occurrence", "day": "@Model.Day"}'
+        hx-confirm="Nur diese Wiederholung absagen?">Nur diesen Tag absagen</button>
+    }
+    @if (item.Id != 0)
+    {
+      <button type="button" hx-delete="@Model.Path/calendar/events/@item.Id"
+        hx-vals='{"etag": "@item.Etag", "day": "@Model.Day"}'
+        hx-confirm="Termin@(recurrence == "never" ? "" : " und alle Wiederholungen") löschen?">Löschen</button>
+    }
+  </p>
+</form>

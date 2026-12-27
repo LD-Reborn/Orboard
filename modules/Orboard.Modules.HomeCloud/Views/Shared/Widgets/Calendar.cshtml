@@ -1,0 +1,101 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+@{
+  var calendar = Model.Calendar;
+}
+@if (calendar is null)
+{
+  <div class="calendar"><p class="empty">Der Kalender konnte nicht geladen werden.</p></div>
+}
+else
+{
+  <div class="calendar">
+    <div class="month">
+      <div class="month-bar">
+        <h3>@calendar.Title</h3>
+        @if (calendar.OtherMonth) { <a href="@calendar.Path">Heute</a> }
+        <a href="@calendar.Path?month=@calendar.Previous" aria-label="Voriger Monat" title="Voriger Monat">‹</a>
+        <a href="@calendar.Path?month=@calendar.Next" aria-label="Nächster Monat" title="Nächster Monat">›</a>
+      </div>
+      <div class="weekdays" aria-hidden="true">
+        <span class="week-number">KW</span><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span>
+      </div>
+      <div class="weeks">
+        @foreach (var week in calendar.Weeks)
+        {
+          <div class="week">
+            <span class="week-number" title="Kalenderwoche @week.Number">@week.Number</span>
+            @foreach (var day in week.Days)
+            {
+              <a class="day@(day.Outside ? " outside" : "")@(day.Weekend ? " weekend" : "")@(day.Holiday is not null ? " holiday" : "")@(day.Vacation is not null ? " vacation" : "")"
+                 href="@calendar.Path?day=@day.Key" aria-label="@day.Label" aria-pressed="@day.Selected"
+                 @if (day.Today) { <text>aria-current="date"</text> }>
+                <span class="day-head"><span class="number">@day.Date.Day</span>
+                  @if (day.Holiday is not null) { <span class="mark" title="@day.Holiday">@day.Holiday</span> }
+                  else if (day.Special is not null) { <span class="mark" title="@day.Special">@day.Special</span> }
+                </span>
+                @foreach (var entry in day.Entries)
+                {
+                  <span class="chip@(entry.AllDay ? " all-day" : "")">
+                    @if (entry.Time is not null) { <span class="hint">@entry.Time</span> } @entry.Title
+                  </span>
+                }
+                @if (day.More > 0) { <span class="more">+@day.More</span> }
+              </a>
+            }
+          </div>
+        }
+      </div>
+    </div>
+    <div class="agenda">
+      @if (calendar.Selected is { } selected)
+      {
+        <div class="month-bar">
+          <h3>@calendar.SelectedTitle</h3>
+          <a href="@calendar.Path/new?day=@calendar.NewDay" aria-label="Neuer Termin" title="Neuer Termin">+</a>
+          <a href="@calendar.Path@(calendar.OtherMonth ? $"?month={calendar.NewDay[..7]}" : "")" aria-label="Tag schließen" title="Tag schließen">✕</a>
+        </div>
+        @if (selected.Holiday is not null) { <p class="day-note holiday">@selected.Holiday <span class="hint">Feiertag</span></p> }
+        @if (selected.Special is not null) { <p class="day-note">@selected.Special</p> }
+        @if (selected.Vacation is not null) { <p class="day-note vacation">@selected.Vacation <span class="hint">Schulferien</span></p> }
+        <ul class="notes">
+          @foreach (var entry in selected.Entries)
+          {
+            <li>
+              <a class="entry" href="@calendar.Path/events/@entry.EventId?day=@entry.Day&amp;key=@entry.Key">
+                <span>@entry.Title @if (entry.Recurring) { <span class="hint" title="wiederholt sich">↻</span> }</span>
+                <span class="hint">@entry.When @if (entry.Location is not null) { <text>· @entry.Location</text> }</span>
+              </a>
+            </li>
+          }
+          @if (selected.Entries.Count == 0) { <li class="hint">Keine Termine</li> }
+        </ul>
+      }
+      else
+      {
+        <div class="month-bar"><h3>Nächste Termine</h3><a href="@calendar.Path/new?day=@calendar.NewDay" aria-label="Neuer Termin" title="Neuer Termin">+</a></div>
+        <ul class="notes">
+          @foreach (var entry in calendar.Upcoming)
+          {
+            <li>
+              <a class="entry" href="@calendar.Path/events/@entry.EventId?day=@entry.Day&amp;key=@entry.Key">
+                <span>@entry.Title @if (entry.Recurring) { <span class="hint" title="wiederholt sich">↻</span> }</span>
+                <span class="hint">@entry.Time · @entry.When @if (entry.Location is not null) { <text>· @entry.Location</text> }</span>
+              </a>
+            </li>
+          }
+          @if (calendar.Upcoming.Count == 0) { <li class="hint">Keine Termine im nächsten Jahr</li> }
+        </ul>
+        @if (calendar.NextHoliday is not null) { <p class="day-note holiday"><span class="hint">Nächster Feiertag</span> @calendar.NextHoliday</p> }
+        @if (calendar.NextVacation is not null) { <p class="day-note vacation"><span class="hint">Schulferien</span> @calendar.NextVacation</p> }
+        @if (calendar.NeedsState) { <p class="day-note"><a href="@calendar.Path/settings">Bundesland wählen</a> <span class="hint">für alle Feiertage und Schulferien</span></p> }
+      }
+      <p class="actions">
+        <a class="quiet" href="@calendar.Path/devices">Handy und PC verbinden</a>
+        <a class="quiet" href="/assistant">KI verbinden</a>
+        <a class="quiet" href="@calendar.Path/settings">Einstellungen</a>
+        <a class="quiet" href="@calendar.Path/new?day=@calendar.NewDay">Termin anlegen</a>
+        <a class="quiet" href="@calendar.Path/export">ICS exportieren</a>
+      </p>
+    </div>
+  </div>
+}

@@ -1,0 +1,20 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+@{
+  var note = Model.Note ?? new Orboard.Modules.HomeCloud.Models.Note();
+  var postit = Model.Instance.Type == "postit";
+  var notePath = $"{Model.Path}/{(postit ? "postit" : "notes")}";
+  var self = postit ? $"/w/{Model.Instance.Id}" : $"{notePath}/{note.Id}";
+}
+<article class="note-card @(postit ? "postit" : "")" hx-target="#w-@Model.Instance.Id" data-self="@self"
+  data-url="@notePath" data-note="@note.Id" data-base="@note.BaseVersion">
+  @if (!postit && !string.IsNullOrWhiteSpace(Model.NoteOwnTitle))
+  {
+    <h3>@Model.NoteOwnTitle</h3>
+  }
+  <div class="markdown">@Html.Raw(Model.NoteHtml ?? "")</div>
+  <div class="actions">
+    <a data-edit href="@notePath/@note.Id/edit">Schreiben</a>
+    <a href="@Model.Path/@(postit ? "postit" : "notes")">Zurück</a>
+    <span class="save-state" role="status"></span>
+  </div>
+</article>

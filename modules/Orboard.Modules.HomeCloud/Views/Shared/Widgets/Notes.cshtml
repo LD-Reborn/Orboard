@@ -1,0 +1,52 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+@{
+  var postit = Model.Instance.Type == "postit";
+  var note = Model.Note ?? new Orboard.Modules.HomeCloud.Models.Note { Title = "Postit" };
+  var notePath = $"{Model.Path}/{(postit ? "postit" : "notes")}";
+}
+@if (postit)
+{
+  <div class="postit note-card" hx-target="#w-@Model.Instance.Id" data-self="/w/@Model.Instance.Id"
+    data-url="@notePath" data-note="@note.Id" data-base="@note.BaseVersion">
+    <h3>@note.Title</h3>
+    <div class="markdown">@Html.Raw(Model.NoteHtml ?? "")</div>
+    <div class="actions">
+      @if (Model.Edit || note.Id != 0)
+      {
+        <a data-edit href="@notePath/@note.Id/edit">Bearbeiten</a>
+      }
+      <span class="save-state" role="status"></span>
+    </div>
+  </div>
+}
+else
+{
+  <div class="note-card note-list" hx-target="#w-@Model.Instance.Id" data-self="/w/@Model.Instance.Id">
+    @if (Model.Edit)
+    {
+      <div class="actions"><a href="@Model.Path/notes/new">+ Neue Notiz</a></div>
+    }
+    <ul class="notes">
+      @foreach (var item in Model.Notes.OrderByDescending(n => n.Pinned).ThenByDescending(n => n.UpdatedAt))
+      {
+        <li>
+          <a href="@Model.Path/notes/@item.Id">@(string.IsNullOrWhiteSpace(item.Title) ? "Leere Notiz" : item.Title)</a>
+          <time datetime="@item.UpdatedAt.ToString("O")">@item.UpdatedAt.LocalDateTime.ToString("dd.MM.yyyy HH:mm")</time>
+          @if (Model.Edit)
+          {
+            <a href="@Model.Path/notes/@item.Id/edit">Bearbeiten</a>
+            <form method="post" action="@Model.Path/notes/@item.Id" style="display:inline">
+              @Html.AntiForgeryToken()
+              <input type="hidden" name="_method" value="DELETE">
+              <button type="submit">Löschen</button>
+            </form>
+          }
+        </li>
+      }
+      @if (Model.Notes.Count == 0)
+      {
+        <li class="hint">Noch keine Notizen.</li>
+      }
+    </ul>
+  </div>
+}

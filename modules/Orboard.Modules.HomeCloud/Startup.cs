@@ -1,0 +1,63 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using OrchardCore.Data;
+using OrchardCore.Data.Migration;
+using OrchardCore.Modules;
+using Orboard.Modules.HomeCloud.Data;
+using Orboard.Modules.HomeCloud.Services;
+
+namespace Orboard.Modules.HomeCloud;
+
+public sealed class Startup : OrchardCore.Modules.StartupBase
+{
+    public override void ConfigureServices(IServiceCollection services)
+    {
+        services.AddScoped<HomeCloudStore>();
+        services.AddScoped<DashboardService>();
+        services.AddScoped<OrchardAccountService>();
+        services.AddSingleton<MarkdownService>();
+        services.AddHttpClient("HomeCloudWeather", client => client.Timeout = TimeSpan.FromSeconds(10));
+        services.AddTransient<IWeatherService>(provider => new WeatherService(
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient("HomeCloudWeather")));
+        services.AddHttpClient("HomeCloudLinks", client => client.Timeout = TimeSpan.FromSeconds(3))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient("HomeCloudSchoolHolidays", client => client.Timeout = TimeSpan.FromSeconds(10));
+        services.AddSingleton<ISchoolHolidayService>(provider => new SchoolHolidayService(
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient("HomeCloudSchoolHolidays")));
+        services.AddSingleton<IWakeOnLanService, WakeOnLanService>();
+        services.AddOptions<HomeCloudFileOptions>().BindConfiguration("HomeCloud:Files");
+        services.AddSingleton<IFileService>(provider =>
+            new FileService(provider.GetRequiredService<IOptions<HomeCloudFileOptions>>().Value));
+        services.AddOptions<HomeCloudSystemOptions>().BindConfiguration("HomeCloud:System");
+        services.AddSingleton(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<HomeCloudSystemOptions>>().Value;
+            var environment = provider.GetRequiredService<IHostEnvironment>();
+            var dataPath = Path.GetFullPath(options.DataPath, environment.ContentRootPath);
+            return new SystemMetricsReader("/", dataPath);
+        });
+        services.AddSingleton<SystemMetricsService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IModularTenantEvents, SystemMetricsSampler>());
+        services.AddDataMigration<Migrations>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IModularTenantEvents, AutomaticDataMigrations>());
+        services.AddIndexProvider<HomeCloudRecordIndexProvider>();
+        services.AddIndexProvider<HomeCloudPostitIndexProvider>();
+        services.AddIndexProvider<HomeCloudCalendarNameIndexProvider>();
+        services.AddIndexProvider<HomeCloudCalendarUidIndexProvider>();
+    }
+
+    public override void Configure(IApplicationBuilder builder, IEndpointRouteBuilder routes, IServiceProvider serviceProvider)
+    {
+        routes.MapControllers();
+        routes.MapAreaControllerRoute(
+            name: "Home",
+            areaName: "Orboard.Modules.HomeCloud",
+            pattern: "Home/Index",
+            defaults: new { controller = "Home", action = "Index" }
+        );
+    }
+}

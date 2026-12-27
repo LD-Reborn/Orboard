@@ -1,0 +1,45 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+@if (Model.Edit)
+{
+  <div class="link-form">
+    <form method="post" action="@Model.Path/links">
+      @Html.AntiForgeryToken()
+      <input name="name" placeholder="Name" required>
+      <input class="icon-field" name="icon" placeholder="Symbol">
+      <input class="url-field" name="url" type="url" placeholder="https://…" required>
+      <label><input type="checkbox" name="checkStatus" value="true"> Status prüfen</label>
+      <button type="submit">Link hinzufügen</button>
+    </form>
+  </div>
+  @foreach (var link in Model.Links)
+  {
+    <form method="post" action="@Model.Path/links/@link.Id">
+      @Html.AntiForgeryToken()
+      <input type="hidden" name="_method" value="PUT">
+      <input name="name" value="@link.Name" required>
+      <input name="icon" value="@link.Icon" placeholder="Symbol">
+      <input name="url" value="@link.Url" type="url" required>
+      <label><input type="checkbox" name="checkStatus" value="true" checked="@link.CheckStatus"> Status</label>
+      <button type="submit">Speichern</button>
+    </form>
+    <form method="post" action="@Model.Path/links/@link.Id" style="display:inline">
+      @Html.AntiForgeryToken()
+      <input type="hidden" name="_method" value="DELETE">
+      <button type="submit">Löschen</button>
+    </form>
+    <a href="@Model.Path/links/@link.Id/status" target="_blank">Status</a>
+  }
+}
+else
+{
+  <div class="tiles">
+    @foreach (var link in Model.Links)
+    {
+      <a class="tile" href="@link.Url" target="_blank" rel="noopener noreferrer">
+        @if (!string.IsNullOrWhiteSpace(link.Icon)) { <span class="icon">@link.Icon</span> }
+        <span>@link.Name</span>
+      </a>
+    }
+    @if (Model.Links.Count == 0) { <p class="empty">Noch keine Links. Über „Bearbeiten“ kannst du welche hinzufügen.</p> }
+  </div>
+}

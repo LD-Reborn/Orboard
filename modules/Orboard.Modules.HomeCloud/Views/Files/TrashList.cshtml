@@ -1,0 +1,75 @@
+@model Orboard.Modules.HomeCloud.Controllers.FilesTrashViewModel
+<div id="trash-list">
+  <nav class="crumbs" aria-label="Papierkorb">
+    <a href="/files">Alle Dateien</a>
+  </nav>
+
+  @if (!string.IsNullOrWhiteSpace(Model.Notice))
+  {
+    <p role="status">@Model.Notice</p>
+  }
+  @if (!string.IsNullOrWhiteSpace(Model.Error))
+  {
+    <p class="error" role="alert">@Model.Error</p>
+  }
+  @if (!string.IsNullOrWhiteSpace(Model.Problem))
+  {
+    <p class="error" role="alert">@Model.Problem</p>
+    <p class="actions">
+      <a class="button" href="/files/trash/list" hx-get="/files/trash/list" hx-target="#trash" hx-swap="innerHTML">Erneut versuchen</a>
+    </p>
+  }
+  else
+  {
+    <ul class="files notes">
+      @foreach (var entry in Model.Entries)
+      {
+        var trashUrl = $"/files/trash/{entry.Id}";
+        <li>
+          <span class="file-icon" aria-hidden="true">@(entry.IsDirectory ? "📁" : "📄")</span>
+          <span class="name">@entry.Name</span>
+          <span class="hint">@entry.OriginalPath</span>
+          <span class="hint size">@entry.SizeText</span>
+          <span class="hint date">@entry.Date</span>
+          @if (Model.Writable)
+          {
+            <details class="entry-actions">
+              <summary>Aktionen</summary>
+              <form method="post" action="/files/restore" hx-post="/files/restore" hx-target="#trash" hx-swap="innerHTML">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@entry.Id">
+                @if (entry.Protected)
+                {
+                  <label class="check warning"><input type="checkbox" name="confirmed" value="true" required> Geschützten Eintrag bestätigen</label>
+                }
+                <button type="submit">Wiederherstellen</button>
+              </form>
+              <form method="post" action="@trashUrl" hx-delete="@trashUrl" hx-target="#trash" hx-swap="innerHTML" hx-confirm="Eintrag und Inhalt wirklich endgültig löschen?">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@entry.Id">
+                <label class="check warning"><input type="checkbox" name="confirmed" value="true" required> Endgültiges Löschen bestätigen</label>
+                <button type="submit">Endgültig löschen</button>
+              </form>
+            </details>
+          }
+        </li>
+      }
+      @if (Model.Entries.Count == 0)
+      {
+        <li class="hint">Der Papierkorb ist leer.</li>
+      }
+    </ul>
+  }
+  @if (Model.Writable && Model.Entries.Count > 0)
+  {
+    <form method="post" action="/files/trash/empty" hx-post="/files/trash/empty" hx-target="#trash" hx-swap="innerHTML">
+      @Html.AntiForgeryToken()
+      @foreach (var entry in Model.Entries)
+      {
+        <input type="hidden" name="ids" value="@entry.Id">
+      }
+      <label class="check warning"><input type="checkbox" name="confirmed" value="true" required> Alle angezeigten Einträge endgültig löschen</label>
+      <button type="submit">Papierkorb leeren</button>
+    </form>
+  }
+</div>

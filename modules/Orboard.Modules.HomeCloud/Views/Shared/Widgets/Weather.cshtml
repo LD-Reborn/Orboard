@@ -1,0 +1,27 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+<div class="weather">
+  <h3>Wetter</h3>
+  @if (Model.Weather is Orboard.Modules.HomeCloud.Services.WeatherResult result)
+  {
+    if (result.IsSuccess && result.Data is not null)
+    {
+      <p><strong>@result.Data.Current.TemperatureCelsius °C</strong> · @result.Data.Current.WeatherDescription</p>
+      <p>Gefühlt @result.Data.Current.ApparentTemperatureCelsius °C · Wind @result.Data.Current.WindSpeedKilometersPerHour km/h</p>
+      <ul>
+        @foreach (var day in result.Data.Daily.Take(7))
+        {
+          <li>@day.Date.ToString("dd.MM.") · @day.WeatherDescription · @day.MinimumTemperatureCelsius/@day.MaximumTemperatureCelsius °C</li>
+        }
+      </ul>
+    }
+    else if (!string.IsNullOrWhiteSpace(result.Error))
+    {
+      <p class="error">@result.Error</p>
+    }
+  }
+  else
+  {
+    <p>Wetterort nicht konfiguriert.</p>
+  }
+  @if (Model.Edit) { <a class="button" href="@Model.Path/weather/edit">Ort einstellen</a> }
+</div>

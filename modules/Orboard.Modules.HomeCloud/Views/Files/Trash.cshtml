@@ -1,0 +1,30 @@
+@model Orboard.Modules.HomeCloud.Controllers.FilesTrashViewModel
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Papierkorb</title>
+  <link rel="stylesheet" href="/homecloud/app.css">
+  <script src="/homecloud/htmx.min.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token": "@Model.AntiForgeryToken"}' data-csrf="@Model.AntiForgeryToken">
+<header>
+  <strong>Papierkorb</strong>
+  <span class="hint">Für alle angemeldeten Benutzer gemeinsam</span>
+  <a class="button" href="/files">Dateien</a>
+  <a class="button" href="/homecloud">Startseite</a>
+</header>
+<main class="file-page">
+  <section class="widget">
+    <h1>Gelöschte Einträge</h1>
+    <div id="trash" hx-get="/files/trash/list" hx-trigger="load">
+      @await Html.PartialAsync("TrashList", Model)
+    </div>
+  </section>
+</main>
+</body>
+</html>

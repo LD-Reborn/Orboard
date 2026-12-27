@@ -1,0 +1,26 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+@switch (Model.Instance.Type)
+{
+    case "links":
+      <partial name="Widgets/Links" model="Model" />
+      break;
+    case "notes":
+    case "postit":
+      <partial name="Widgets/Notes" model="Model" />
+      break;
+    case "calendar":
+      <partial name="Widgets/Calendar" model="Model" />
+      break;
+    case "weather":
+      <partial name="Widgets/Weather" model="Model" />
+      break;
+    case "wol":
+      <partial name="Widgets/Wol" model="Model" />
+      break;
+    case "files":
+      <partial name="Widgets/Files" model="Model" />
+      break;
+    default:
+      <partial name="Widgets/System" model="Model" />
+      break;
+}

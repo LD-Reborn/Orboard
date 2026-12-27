@@ -1,0 +1,90 @@
+@model Orboard.Modules.HomeCloud.Controllers.WeatherEditViewModel
+@using System.Globalization
+@{
+    var path = Model.Path;
+    var latitude = Model.Latitude?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
+    var longitude = Model.Longitude?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
+    var weather = Model.Weather;
+}
+<div class="weather-edit">
+  <h3>Wetterort</h3>
+  @if (!string.IsNullOrWhiteSpace(Model.Message))
+  {
+    <p class="message" role="status">@Model.Message</p>
+  }
+  @if (!string.IsNullOrWhiteSpace(Model.Error))
+  {
+    <p class="error" role="alert">@Model.Error</p>
+  }
+
+  <form method="post" action="@path/weather/search" class="weather-search">
+    @Html.AntiForgeryToken()
+    <label>
+      Ort suchen
+      <input name="query" value="@Model.Query" minlength="2" maxlength="100" placeholder="z. B. Berlin" required>
+    </label>
+    <button type="submit">Suchen</button>
+  </form>
+
+  @if (Model.Results.Count > 0)
+  {
+    <div class="weather-results">
+      <h4>Suchergebnisse auswählen</h4>
+      @foreach (var result in Model.Results)
+      {
+        <form method="post" action="@path/weather/place">
+          @Html.AntiForgeryToken()
+          <input type="hidden" name="_method" value="PUT">
+          <input type="hidden" name="latitude" value="@result.Latitude.ToString("R", CultureInfo.InvariantCulture)">
+          <input type="hidden" name="longitude" value="@result.Longitude.ToString("R", CultureInfo.InvariantCulture)">
+          <input type="hidden" name="location" value="@result.Location">
+          <button type="submit">@result.Location</button>
+        </form>
+      }
+    </div>
+  }
+
+  <form method="post" action="@path/weather/place" class="weather-place">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="_method" value="PUT">
+    <label>
+      Breitengrad
+      <input name="latitude" type="number" step="any" min="-90" max="90" value="@latitude" required>
+    </label>
+    <label>
+      Längengrad
+      <input name="longitude" type="number" step="any" min="-180" max="180" value="@longitude" required>
+    </label>
+    <label>
+      Ortsname
+      <input name="location" value="@Model.Location" maxlength="200" placeholder="Berlin">
+    </label>
+    <button type="submit">Ort speichern</button>
+  </form>
+
+  <p><a href="@path/weather/data">Aktuelles Wetter und Prognose laden</a></p>
+
+  @if (weather is not null)
+  {
+    <section class="weather-data">
+      <h4>@Model.Location</h4>
+      <p>
+        <strong>@weather.Current.WeatherDescription</strong><br>
+        @weather.Current.TemperatureCelsius.ToString("0.0") °C
+        (gefühlt @weather.Current.ApparentTemperatureCelsius.ToString("0.0") °C)<br>
+        Wind @weather.Current.WindSpeedKilometersPerHour.ToString("0.0") km/h
+      </p>
+      <ul>
+        @foreach (var day in weather.Daily)
+        {
+          <li>
+            <time datetime="@day.Date.ToString("yyyy-MM-dd")">@day.Date.ToString("dd.MM.yyyy")</time>:
+            @day.WeatherDescription,
+            @day.MinimumTemperatureCelsius.ToString("0.0")–@day.MaximumTemperatureCelsius.ToString("0.0") °C,
+            Niederschlag @day.PrecipitationMillimeters.ToString("0.0") mm
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>

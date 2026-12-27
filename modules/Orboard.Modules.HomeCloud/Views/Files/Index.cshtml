@@ -1,0 +1,32 @@
+@model Orboard.Modules.HomeCloud.Controllers.FilesViewModel
+@{
+    Layout = null;
+    var listUrl = "/files/list?dir=" + System.Uri.EscapeDataString(Model.Directory);
+}
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dateien</title>
+  <link rel="stylesheet" href="/homecloud/app.css">
+  <script src="/homecloud/htmx.min.js" defer></script>
+  <script src="/homecloud/files.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token": "@Model.AntiForgeryToken"}' data-csrf="@Model.AntiForgeryToken">
+<header>
+  <strong>Dateien</strong>
+  <span class="hint">Für alle angemeldeten Benutzer gemeinsam</span>
+  <a class="button" href="/homecloud">Startseite</a>
+  <a class="button" href="/files/trash">Papierkorb</a>
+</header>
+<main class="file-page">
+  <section id="uploads" class="widget" aria-label="Uploads" hidden></section>
+  <section class="widget">
+    <div id="files" hx-get="@listUrl" hx-trigger="load">
+      @await Html.PartialAsync("List", Model)
+    </div>
+  </section>
+</main>
+</body>
+</html>

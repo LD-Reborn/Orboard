@@ -1,0 +1,74 @@
+﻿@model Orboard.Modules.HomeCloud.Models.DashboardViewModel
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Homecloud</title>
+  <meta name="theme-color" content="#0d1930">
+  <link rel="stylesheet" href="/homecloud/gridstack.min.css">
+  <link rel="stylesheet" href="/homecloud/app.css">
+  <style>
+    :root { --scene: url('/homecloud/winter.svg'); --postit: url('/homecloud/postit.svg'); }
+    @@font-face { font-family: Outfit; font-weight: 100 900; font-display: swap; src: url('/homecloud/outfit.woff2') format('woff2'); }
+    @@font-face { font-family: Kalam; font-weight: 400 700; font-display: swap; src: url('/homecloud/kalam.woff2') format('woff2'); }
+  </style>
+  <script src="/homecloud/htmx.min.js" defer></script>
+  @if (Model.Edit)
+  {
+    <script src="/homecloud/gridstack-all.js" defer></script>
+    <script src="/homecloud/layout.js" defer></script>
+  }
+  <script src="/homecloud/app.js" defer></script>
+  <script src="/homecloud/notes.js" defer></script>
+  <script src="/homecloud/calendar.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token": "@Model.AntiForgeryToken"}'>
+<header>
+  <strong>Homecloud</strong>
+  <a class="button assistant-link" href="/assistant">KI</a>
+  <a id="done" class="button" href="@(Model.Edit ? "/homecloud" : "/homecloud/edit")">@(Model.Edit ? "Fertig" : "Bearbeiten")</a>
+  <span id="save-status" role="status"></span>
+  <form method="post" action="/logout">
+    @Html.AntiForgeryToken()
+    <span>@Model.UserName</span>
+    <button type="submit">Abmelden</button>
+  </form>
+</header>
+<main class="grid @(Model.Edit ? "grid-stack" : "")" data-csrf="@Model.AntiForgeryToken">
+  @foreach (var widget in Model.Widgets)
+  {
+    <section class="widget @(Model.Edit ? "grid-stack-item" : "")" style="--x: @widget.Column; --y: @widget.Row; --w: @widget.Instance.W; --h: @widget.Instance.H" gs-x="@widget.Instance.X" gs-y="@widget.Instance.Y" gs-w="@widget.Instance.W" gs-h="@widget.Instance.H" data-id="@widget.Instance.Id">
+      <div class="widget-bar">
+        <h2>@widget.Title</h2>
+        @if (Model.Edit)
+        {
+          <form method="post" action="/w/@widget.Instance.Id/remove">
+            @Html.AntiForgeryToken()
+            <button type="submit" title="Widget entfernen">×</button>
+          </form>
+        }
+      </div>
+      <div id="w-@widget.Instance.Id" hx-get="/w/@widget.Instance.Id" hx-trigger="load">Lädt …</div>
+    </section>
+  }
+  @if (Model.Edit)
+  {
+    <form class="widget" method="post" action="/api/widgets">
+      @Html.AntiForgeryToken()
+      <h2>Widget hinzufügen</h2>
+      <select name="type" required>
+        @foreach (var definition in Model.AvailableWidgets)
+        {
+          <option value="@definition.Type">@definition.Title</option>
+        }
+      </select>
+      <button type="submit">Hinzufügen</button>
+    </form>
+  }
+</main>
+</body>
+</html>

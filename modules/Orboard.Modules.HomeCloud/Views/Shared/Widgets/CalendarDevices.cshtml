@@ -1,0 +1,26 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+<h3>Handy und PC verbinden</h3>
+<p>CalDAV: <code>@Model.Address</code></p>
+<p>ICS-Abonnement: <code>@Model.Subscription</code></p>
+@if (!string.IsNullOrEmpty(Model.NewPassword))
+{
+  <p class="error">App-Passwort nur einmal anzeigen: <code>@Model.NewPassword</code></p>
+}
+<form method="post" action="@Model.Path/calendar/devices">
+  @Html.AntiForgeryToken()
+  <input name="name" placeholder="Gerätename" required>
+  <button type="submit">App-Passwort anlegen</button>
+</form>
+<ul>
+  @foreach (var device in Model.AppPasswords)
+  {
+    <li>
+      @device.Name
+      <form method="post" action="@Model.Path/calendar/devices/@device.Id" style="display:inline">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="_method" value="DELETE">
+        <button type="submit">Widerrufen</button>
+      </form>
+    </li>
+  }
+</ul>

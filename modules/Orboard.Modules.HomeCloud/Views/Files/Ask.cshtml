@@ -1,0 +1,63 @@
+@model Orboard.Modules.HomeCloud.Controllers.FilesAskViewModel
+<form class="event-form" method="post" action="/files/@Model.Action" hx-post="/files/@Model.Action" hx-target="#files" hx-swap="innerHTML">
+  @Html.AntiForgeryToken()
+  <h2>@(Model.Action == "rename" ? "Umbenennen" : Model.Action == "move" ? "Verschieben" : "In den Papierkorb legen?")</h2>
+  @if (!string.IsNullOrWhiteSpace(Model.Error))
+  {
+    <p class="error" role="alert">@Model.Error</p>
+  }
+  <input type="hidden" name="dir" value="@Model.Dir">
+  <input type="hidden" name="action" value="@Model.Action">
+  @foreach (var path in Model.Paths)
+  {
+    <input type="hidden" name="path" value="@path">
+  }
+  @if (Model.Action == "rename")
+  {
+    <label>Neuer Name <input name="name" value="@Model.Name" maxlength="240" autocomplete="off" required autofocus></label>
+  }
+  else
+  {
+    <ul class="asked">
+      @foreach (var name in Model.Names)
+      {
+        <li>@name</li>
+      }
+    </ul>
+  }
+  @if (Model.Action == "move")
+  {
+    <input type="hidden" name="dest" value="@Model.Dest">
+    <div class="chooser">
+      <p class="crumbs">Nach:
+        @for (var index = 0; index < Model.Crumbs.Count; index++)
+        {
+          var crumb = Model.Crumbs[index];
+          if (index > 0)
+          {
+            <span aria-hidden="true">›</span>
+          }
+          <button type="button" class="quiet" hx-post="/files/ask" hx-target="#files" hx-include="closest form" name="dest" value="@crumb.Path">@crumb.Name</button>
+        }
+      </p>
+      <ul class="files">
+        @foreach (var folder in Model.Folders)
+        {
+          <li><button type="button" class="file" hx-post="/files/ask" hx-target="#files" hx-include="closest form" name="dest" value="@folder.Path"><span class="file-icon" aria-hidden="true">📁</span><span class="name">@folder.Name</span></button></li>
+        }
+        @if (Model.Folders.Count == 0)
+        {
+          <li class="hint">Keine Unterordner</li>
+        }
+      </ul>
+    </div>
+  }
+  @if (Model.Protected)
+  {
+    <label class="check warning"><input type="checkbox" name="confirmed" value="true" required> Das betrifft einen geschützten Ordner. Ja, ich möchte ihn wirklich ändern.</label>
+  }
+  <p class="actions">
+    <button class="primary" disabled="@(Model.Action == "move" && Model.Here)">@(Model.Action == "rename" ? "Umbenennen" : Model.Action == "move" ? "Hierher verschieben" : "In den Papierkorb")</button>
+    <button type="button" hx-get="/files/list" hx-params="dir" hx-target="#files">Abbrechen</button>
+  </p>
+</form>

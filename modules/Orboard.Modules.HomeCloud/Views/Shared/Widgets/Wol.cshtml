@@ -1,0 +1,29 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+<div class="wol">
+  <ul class="notes">
+    @foreach (var device in Model.Devices)
+    {
+      <li>
+        @device.Name <code>@device.Mac</code> @if (!string.IsNullOrWhiteSpace(device.Ip)) { <span>@device.Ip</span> }
+        <a href="@Model.Path/wol/@device.Id/status">Status</a>
+        @if (Model.Edit)
+        {
+          <a href="@Model.Path/wol/edit">Bearbeiten</a>
+          <form method="post" action="@Model.Path/wol/@device.Id/wake" style="display:inline">
+            @Html.AntiForgeryToken()
+            <button type="submit">Wecken</button>
+          </form>
+        }
+      </li>
+    }
+  </ul>
+  @if (Model.Devices.Count == 0) { <p class="empty">Noch keine Geräte.</p> }
+  @if (Model.Edit)
+  {
+    <a class="button" href="@Model.Path/wol/edit">Geräte verwalten</a>
+    <form method="post" action="@Model.Path/wol/scan">
+      @Html.AntiForgeryToken()
+      <button type="submit">Geräte suchen</button>
+    </form>
+  }
+</div>

@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/modules/">
+    <Project Path="modules/Orboard.Modules.HomeCloud/Orboard.Modules.HomeCloud.csproj" />
+  </Folder>
+  <Project Path="Orboard.csproj" />
+</Solution>

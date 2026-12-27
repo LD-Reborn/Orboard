@@ -1,0 +1,46 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+@{
+  var note = Model.Note ?? new Orboard.Modules.HomeCloud.Models.Note();
+  var postit = Model.Instance.Type == "postit";
+  var notePath = $"{Model.Path}/{(postit ? "postit" : "notes")}";
+  var action = $"{notePath}/{(note.Id == 0 ? "" : note.Id.ToString())}";
+  var cancel = postit ? Model.Path : $"{Model.Path}/notes";
+}
+<form class="note-card note-form @(postit ? "postit" : "")" method="post" action="@action"
+  hx-target="#w-@Model.Instance.Id" data-self="/w/@Model.Instance.Id" data-url="@notePath"
+  data-note="@(note.Id == 0 ? "" : note.Id.ToString())" data-base="@note.BaseVersion">
+  @Html.AntiForgeryToken()
+  @if (note.Id != 0)
+  {
+    <input type="hidden" name="_method" value="PUT">
+  }
+  <input type="hidden" name="base" value="@note.BaseVersion">
+  <div class="actions">
+    @if (!postit)
+    {
+      <a href="@Model.Path/notes">← Alle</a>
+    }
+    <button type="submit">Fertig</button>
+    <span class="save-state" role="status"></span>
+  </div>
+  <div class="toolbar" role="toolbar" aria-label="Text formatieren">
+    <button type="button" data-format="bold" title="Fett (Strg+B)" aria-label="Fett"><b>F</b></button>
+    <button type="button" data-format="italic" title="Kursiv (Strg+I)" aria-label="Kursiv"><i>K</i></button>
+    <button type="button" data-format="strike" title="Durchstreichen" aria-label="Durchstreichen"><s>S</s></button>
+    <button type="button" data-format="mark" title="Markieren" aria-label="Markieren"><mark>M</mark></button>
+    <button type="button" data-format="heading" title="Überschrift" aria-label="Überschrift">Ü</button>
+    <button type="button" data-format="check" title="Liste mit Haken" aria-label="Liste mit Haken">☑</button>
+    <button type="button" data-format="bullet" title="Liste" aria-label="Liste">•</button>
+    <button type="button" data-format="number" title="Nummerierte Liste" aria-label="Nummerierte Liste">1.</button>
+  </div>
+  @if (postit)
+  {
+    <input type="hidden" name="title" value="Postit">
+  }
+  else
+  {
+    <input name="title" value="@Model.NoteOwnTitle" placeholder="Titel (optional)" aria-label="Titel" autocomplete="off">
+  }
+  <textarea name="body" rows="6" placeholder="Einfach losschreiben …" aria-label="Text" autofocus>@note.Body</textarea>
+  <a href="@cancel">Abbrechen</a>
+</form>

@@ -1,0 +1,15 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+.vs/
+.idea/
+
+# Orchard runtime data, tenant databases and logs
+App_Data/
+Localization/
+*.log
+
+# Local user settings and OS files
+*.user
+*.suo
+.DS_Store

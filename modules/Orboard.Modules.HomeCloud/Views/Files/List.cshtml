@@ -1,0 +1,166 @@
+@model Orboard.Modules.HomeCloud.Controllers.FilesViewModel
+@{
+    var listUrl = "/files/list?dir=" + System.Uri.EscapeDataString(Model.Directory);
+}
+<div id="listing" data-dir="@Model.Directory" hx-target="#files" data-writable="@(Model.Writable ? "data-writable" : null)">
+  <nav class="crumbs" aria-label="Ordner">
+    @for (var index = 0; index < Model.Breadcrumbs.Count; index++)
+    {
+        var crumb = Model.Breadcrumbs[index];
+        var href = string.IsNullOrEmpty(crumb.Path) ? "/files" : "/files?dir=" + System.Uri.EscapeDataString(crumb.Path);
+        if (index > 0)
+        {
+            <span aria-hidden="true">›</span>
+        }
+        <a href="@href">@crumb.Name</a>
+    }
+  </nav>
+
+  @if (!string.IsNullOrWhiteSpace(Model.SpaceText))
+  {
+    <p class="hint disk-space">@Model.SpaceText
+      @if (Model.SpacePercent is int percent)
+      {
+        <progress max="100" value="@percent" aria-label="Belegter Speicherplatz">@percent %</progress>
+      }
+    </p>
+  }
+
+  @if (!string.IsNullOrWhiteSpace(Model.Notice))
+  {
+    <p role="status">@Model.Notice</p>
+  }
+  @if (!string.IsNullOrWhiteSpace(Model.Error))
+  {
+    <p class="error" role="alert">@Model.Error</p>
+  }
+  @if (!string.IsNullOrWhiteSpace(Model.Problem))
+  {
+    <p class="error" role="alert">@Model.Problem</p>
+    <p class="actions">
+      <a class="button" href="@listUrl" hx-get="@listUrl" hx-target="#files">Erneut versuchen</a>
+    </p>
+  }
+  else
+  {
+    @if (Model.Writable && Model.Entries.Count > 0)
+    {
+      <form id="bulk-actions" class="file-tools" method="post" action="/files/ask" hx-post="/files/ask" hx-target="#files" hx-swap="innerHTML">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="dir" value="@Model.Directory">
+        <p class="selection actions">
+          <button type="submit" name="action" value="rename">Umbenennen</button>
+          <button type="submit" name="action" value="move">Verschieben</button>
+          <button type="submit" name="action" value="delete">Löschen</button>
+        </p>
+      </form>
+    }
+
+    @if (Model.Writable)
+    {
+      <div class="file-tools">
+        <label class="button" tabindex="0">Dateien hochladen (resumierbar)<input id="upload" type="file" multiple hidden></label>
+        <form class="link-form" method="post" action="/files/mkdir" hx-post="/files/mkdir" hx-target="#files" hx-swap="innerHTML">
+          @Html.AntiForgeryToken()
+          <input type="hidden" name="dir" value="@Model.Directory">
+          <input name="name" placeholder="Neuer Ordner" aria-label="Name des neuen Ordners" maxlength="240" autocomplete="off" required>
+          <button type="submit">Anlegen</button>
+        </form>
+        <details>
+          <summary>Einmal-Upload</summary>
+          <form method="post" action="/files/upload" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="dir" value="@Model.Directory">
+            <input type="file" name="file" required>
+            <input name="name" placeholder="Optional: Zielname" aria-label="Optional Zielname" maxlength="240" autocomplete="off">
+            <button type="submit">Hochladen</button>
+          </form>
+        </details>
+      </div>
+    }
+
+    <ul class="files notes">
+      @foreach (var entry in Model.Entries)
+      {
+          var rawUrl = "/files/raw?path=" + System.Uri.EscapeDataString(entry.Path);
+          var downloadUrl = "/files/raw?download=1&path=" + System.Uri.EscapeDataString(entry.Path);
+          var directoryUrl = "/files?dir=" + System.Uri.EscapeDataString(entry.Path);
+          <li>
+            @if (Model.Writable)
+            {
+              <label class="check"><input type="checkbox" name="path" value="@entry.Path" form="bulk-actions" aria-label="@entry.Name auswählen"></label>
+            }
+            @if (entry.IsDirectory)
+            {
+              <a class="file" href="@directoryUrl">
+                <span class="file-icon" aria-hidden="true">📁</span><span class="name">@entry.Name</span>
+              </a>
+              @if (entry.Protected)
+              {
+                <span class="hint" title="Vor Änderungen wird nachgefragt">geschützt</span>
+              }
+            }
+            else
+            {
+              if (entry.Preview)
+              {
+                <a class="file" href="@rawUrl" target="_blank" rel="noopener">
+                  <span class="file-icon" aria-hidden="true">📄</span><span class="name">@entry.Name</span>
+                </a>
+              }
+              else
+              {
+                <a class="file" href="@rawUrl" download>
+                  <span class="file-icon" aria-hidden="true">📄</span><span class="name">@entry.Name</span>
+                </a>
+              }
+            }
+            <span class="hint size">@entry.SizeText</span>
+            <span class="hint date">@entry.Date</span>
+            @if (!entry.IsDirectory)
+            {
+              <a class="download" href="@downloadUrl" download aria-label="@entry.Name herunterladen" title="Herunterladen">↓</a>
+            }
+            @if (Model.Writable)
+            {
+              <details class="entry-actions">
+                <summary>Aktionen</summary>
+                <form method="post" action="/files/move" hx-put="/files/move" hx-target="#files" hx-swap="innerHTML">
+                  @Html.AntiForgeryToken()
+                  <input type="hidden" name="path" value="@entry.Path">
+                  <label>Zielordner <input name="dir" value="@Model.Directory" placeholder="Leer = Root" aria-label="Zielordner" autocomplete="off"></label>
+                  <label class="check warning"><input type="checkbox" name="confirmed" value="true"> Geschützte Quell- oder Zielpfade bestätigen</label>
+                  <button type="submit">Verschieben</button>
+                </form>
+                <form method="post" action="/files/rename" hx-put="/files/rename" hx-target="#files" hx-swap="innerHTML">
+                  @Html.AntiForgeryToken()
+                  <input type="hidden" name="dir" value="@Model.Directory">
+                  <input type="hidden" name="path" value="@entry.Path">
+                  <label>Neuer Name <input name="name" value="@entry.Name" maxlength="240" autocomplete="off" required></label>
+                  @if (entry.Protected)
+                  {
+                    <label class="check warning"><input type="checkbox" name="confirmed" value="true" required> Geschützten Eintrag bestätigen</label>
+                  }
+                  <button type="submit">Umbenennen</button>
+                </form>
+                <form method="post" action="/files/delete" hx-delete="/files/delete" hx-target="#files" hx-swap="innerHTML" hx-confirm="Eintrag wirklich in den Papierkorb legen?">
+                  @Html.AntiForgeryToken()
+                  <input type="hidden" name="dir" value="@Model.Directory">
+                  <input type="hidden" name="path" value="@entry.Path">
+                  @if (entry.Protected)
+                  {
+                    <label class="check warning"><input type="checkbox" name="confirmed" value="true" required> Geschützten Eintrag bestätigen</label>
+                  }
+                  <button type="submit">In den Papierkorb legen</button>
+                </form>
+              </details>
+            }
+          </li>
+      }
+      @if (Model.Entries.Count == 0)
+      {
+        <li class="hint">Dieser Ordner ist leer.@(Model.Writable ? " Zieh Dateien hierher, um sie hochzuladen." : "")</li>
+      }
+    </ul>
+  }
+</div>
