@@ -56,7 +56,8 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
         instance.Type = legacyType;
         instance.Config = part.Config;
 
-        var widget = await renderer.RenderAsync(instance, user, edit: false, httpContext.RequestAborted);
+        var widget = await renderer.RenderAsync(instance, user,
+            edit: instance.Type is "notes" or "postit", httpContext.RequestAborted);
         if (part.ContentItem.TryGet<TitlePart>(out var titlePart) && !string.IsNullOrWhiteSpace(titlePart.Title))
         {
             widget.Title = titlePart.Title;
@@ -116,6 +117,10 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
                 model.Special = settings.Special;
                 model.School = settings.School;
                 model.States = CalendarWidgetService.States();
+            }
+            else if (legacyType is "notes" or "postit")
+            {
+                model.Folder = NoteWidgetSettings.ReadFolder(part.Config);
             }
         });
     }
@@ -179,6 +184,26 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
                 special = model.Special,
                 school = model.School,
             }, JsonOptions);
+        }
+        else if (legacyType is "notes" or "postit")
+        {
+            string folder;
+            try
+            {
+                folder = NoteWidgetSettings.NormalizeFolder(model.Folder);
+            }
+            catch (ArgumentException exception)
+            {
+                context.Updater.ModelState.AddModelError(nameof(model.Folder), exception.Message);
+                return Edit(part, context);
+            }
+            config = NoteWidgetSettings.FolderConfig(folder);
+            if (httpContext is not null && !isPreview)
+            {
+                var user = HomeCloudUser.Current(httpContext.User);
+                await NoteFolderService.EnsureAsync(store, user.Id, user.Name, folder,
+                    httpContext.RequestAborted);
+            }
         }
         else
         {
@@ -433,6 +458,11 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
         if (LinkIcon.IsFontAwesome(icon) && !LinkIcon.IsValidFontAwesome(icon))
         {
             error = "Das FontAwesome-Symbol ist ungültig.";
+            return false;
+        }
+        if (LinkIcon.IsTabler(icon) && !LinkIcon.IsValidTabler(icon))
+        {
+            error = "Das Tabler-Symbol ist ungültig.";
             return false;
         }
         return true;

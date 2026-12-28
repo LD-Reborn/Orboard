@@ -156,6 +156,32 @@
     state.timer = setTimeout(() => flush(form), SAVE_DELAY);
   });
 
+  document.addEventListener('submit', async (event) => {
+    const form = event.target.closest('form[data-delete-note]');
+    if (!form) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+    try {
+      const body = new URLSearchParams(new FormData(form));
+      const response = await fetch(form.action, {
+        method: 'DELETE',
+        body: body.toString(),
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          ...csrfHeaders(),
+        },
+      });
+      if (!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`);
+      window.location.reload();
+    } catch (error) {
+      window.alert(`Löschen fehlgeschlagen: ${error.message}`);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }, true);
+
   document.addEventListener('submit', (event) => {
     if (!event.target.matches('.note-form')) return;
     event.preventDefault();
@@ -371,4 +397,21 @@
       finish(area.form, false);
     }
   });
+
+  // Öffnet eine Notiz im Postit desselben Ordners, sofern dieser auf der Seite steht.
+  const folderKey = (value) => (value || '').trim().toLocaleLowerCase('de-DE');
+  document.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+        event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.('a[data-note-id][data-folder]');
+    if (!link) return;
+    const folder = folderKey(link.dataset.folder);
+    const postit = [...document.querySelectorAll('.postit.note-card[data-widget-id][data-folder]')]
+      .find(card => folderKey(card.dataset.folder) === folder);
+    if (!postit) return;
+    const url = `/w/${postit.dataset.widgetId}/postit/${link.dataset.noteId}`;
+    link.href = url;
+    link.setAttribute('hx-get', url);
+    link.setAttribute('hx-target', `#w-${postit.dataset.widgetId}`);
+  }, true);
 })();

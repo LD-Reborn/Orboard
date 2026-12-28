@@ -71,7 +71,8 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         }
 
         Response.Headers.CacheControl = "no-store";
-        return PartialView("Widgets/Widget", await widgetRenderer.RenderAsync(instance, user, edit: false, ct: cancellationToken));
+        return PartialView("Widgets/Widget", await widgetRenderer.RenderAsync(instance, user,
+            edit: instance.Type is "notes" or "postit", ct: cancellationToken));
     }
 
     [HttpPost("/w/{id:long}/remove")]
@@ -180,12 +181,12 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
-        var note = await GetNoteAsync(noteId, user.Id, cancellationToken);
+        var note = instance is null ? null : await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
         if (instance is null || (note is null && !(instance.Type == "postit" && noteId == 0)))
         {
             return NotFound();
         }
-        note ??= new Note { Title = "Postit" };
+        note ??= new Note { Folder = NoteWidgetSettings.ReadFolder(instance.Config) };
         return PartialView("Widgets/Note", await NoteViewModelAsync(instance, note, user, edit: false, cancellationToken));
     }
 
@@ -198,7 +199,8 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         {
             return NotFound();
         }
-        return PartialView("Widgets/NoteForm", await NoteViewModelAsync(instance, new Note(), user, edit: true, cancellationToken));
+        return PartialView("Widgets/NoteForm", await NoteViewModelAsync(instance,
+            new Note { Folder = NoteWidgetSettings.ReadFolder(instance.Config) }, user, edit: true, cancellationToken));
     }
 
     [HttpGet("/w/{id:long}/notes/{noteId:long}/edit")]
@@ -207,12 +209,12 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
-        var note = await GetNoteAsync(noteId, user.Id, cancellationToken);
+        var note = instance is null ? null : await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
         if (instance is null || (note is null && !(instance.Type == "postit" && noteId == 0)))
         {
             return NotFound();
         }
-        note ??= new Note { Title = "Postit" };
+        note ??= new Note { Folder = NoteWidgetSettings.ReadFolder(instance.Config) };
         return PartialView("Widgets/NoteForm", await NoteViewModelAsync(instance, note, user, edit: true, cancellationToken));
     }
 
@@ -229,21 +231,28 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         input.Title = input.Title?.Trim() ?? "";
         input.Body = input.Body?.Replace("\r\n", "\n") ?? "";
         var postit = instance.Type == "postit";
+        var title = NoteTitle(input);
+        if (postit && (string.IsNullOrWhiteSpace(title) ||
+            string.Equals(title, "Postit", StringComparison.OrdinalIgnoreCase)))
+        {
+            title = NoteText.TitleFromBody(input.Body);
+        }
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            title = "Notiz";
+        }
         var note = new Note
         {
-            Title = postit ? "Postit" : NoteTitle(input),
+            Title = title,
             Body = input.Body,
+            Folder = NoteWidgetSettings.ReadFolder(instance.Config),
             Pinned = input.Pinned,
             UpdatedAt = DateTimeOffset.UtcNow,
         };
         note.BaseVersion = NoteBase(note);
-        var once = postit || string.Equals(note.Title, "Postit", StringComparison.OrdinalIgnoreCase);
-        var saved = await store.CreateNoteAsync(note, user.Id, user.Name, once, cancellationToken);
-        if (saved is null)
-        {
-            return Conflict("Die Postit-Notiz existiert bereits.");
-        }
-        return NoteSavedResult(id, saved, postit);
+        await store.SaveAsync(note, user.Id, user.Name, HomeCloudKinds.Note,
+            cancellationToken: cancellationToken);
+        return NoteSavedResult(id, note, postit);
     }
 
     [HttpPut("/w/{id:long}/notes/{noteId:long}")]
@@ -252,7 +261,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
-        var note = await GetNoteAsync(noteId, user.Id, cancellationToken);
+        var note = instance is null ? null : await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
         if (instance is null || note is null)
         {
             return NotFound();
@@ -264,7 +273,19 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         {
             return Conflict("Die Notiz wurde inzwischen woanders geändert.");
         }
-        note.Title = instance.Type == "postit" ? "Postit" : NoteTitle(input);
+        var postit = instance.Type == "postit";
+        var title = NoteTitle(input);
+        if (postit && (string.IsNullOrWhiteSpace(title) ||
+            string.Equals(title, "Postit", StringComparison.OrdinalIgnoreCase)))
+        {
+            title = NoteText.TitleFromBody(input.Body);
+        }
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            title = "Notiz";
+        }
+        note.Title = title;
+        note.Folder = NoteWidgetSettings.ReadFolder(instance.Config);
         note.Body = input.Body;
         note.Pinned = input.Pinned;
         note.UpdatedAt = DateTimeOffset.UtcNow;
@@ -277,8 +298,8 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     public async Task<IActionResult> PinNote(long id, long noteId, [FromForm] bool pinned, CancellationToken cancellationToken)
     {
         var user = HomeCloudUser.Current(User);
-        var note = await GetNoteAsync(noteId, user.Id, cancellationToken);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
+        var note = instance is null ? null : await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
         if (note is null || instance is null || instance.Type != "notes")
         {
             return NotFound();
@@ -296,7 +317,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
-        var note = await GetNoteAsync(noteId, user.Id, cancellationToken);
+        var note = instance is null ? null : await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
         if (instance is null || note is null)
         {
             return NotFound();
@@ -368,7 +389,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         {
             return NotFound();
         }
-        var note = await GetNoteAsync(noteId, user.Id, cancellationToken);
+        var note = await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
         if (note is null)
         {
             return NotFound();
@@ -1023,7 +1044,8 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         var widgets = new List<WidgetViewModel>();
         foreach (var instance in instances.OrderBy(item => item.Y).ThenBy(item => item.X).ThenBy(item => item.Id))
         {
-            widgets.Add(await widgetRenderer.RenderAsync(instance, user, edit, HttpContext.RequestAborted));
+            widgets.Add(await widgetRenderer.RenderAsync(instance, user,
+                edit || instance.Type is "notes" or "postit", HttpContext.RequestAborted));
         }
         return View("Index", new DashboardViewModel
         {
@@ -1046,6 +1068,18 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         }
         return PartialView("Widgets/Widget", await widgetRenderer.RenderAsync(instance, user, edit, cancellationToken,
             selectedDay?.ToDateTime(TimeOnly.MinValue), requestedMonth?.ToDateTime(TimeOnly.MinValue)));
+    }
+
+    private async Task<Note?> GetNoteForWidgetAsync(
+        WidgetInstance instance, long noteId, HomeCloudUserContext user, CancellationToken cancellationToken)
+    {
+        var note = await GetNoteAsync(noteId, user.Id, cancellationToken);
+        if (note is null)
+        {
+            return null;
+        }
+        var folder = NoteWidgetSettings.ReadFolder(instance.Config);
+        return NoteWidgetSettings.FolderEquals(note.Folder, folder) ? note : null;
     }
 
     private async Task<WidgetViewModel> NoteViewModelAsync(WidgetInstance instance, Note note, HomeCloudUserContext user,

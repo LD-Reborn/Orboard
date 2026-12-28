@@ -427,8 +427,11 @@ public sealed class WidgetToolsController : Controller
             ? []
             : await _wol.ScanAsync(validDevices, cancellationToken);
         var foundById = found.ToDictionary(device => device.Id);
-        foreach (var device in validDevices)
+        var reachability = await Task.WhenAll(validDevices.Select(device =>
+            _wol.IsReachableAsync(device, cancellationToken)));
+        for (var index = 0; index < validDevices.Count; index++)
         {
+            var device = validDevices[index];
             foundById.TryGetValue(device.Id, out var foundDevice);
             statuses[device.Id] = new WolDeviceStatus
             {
@@ -436,9 +439,9 @@ public sealed class WidgetToolsController : Controller
                 InstanceId = device.InstanceId,
                 Name = device.Name,
                 Mac = device.Mac,
-                Ip = foundDevice?.Ip,
+                Ip = foundDevice?.Ip ?? device.Ip,
                 StoredIp = device.Ip,
-                Online = foundDevice is not null,
+                Online = reachability[index],
             };
         }
 

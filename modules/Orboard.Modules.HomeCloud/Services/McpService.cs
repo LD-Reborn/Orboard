@@ -610,7 +610,19 @@ public sealed class McpService
         var query = OptionalString(arguments, "query", "q", "search");
         var pinned = OptionalBool(arguments, "pinned");
         var limit = OptionalLimit(arguments);
-        var notes = await _store.ListAsync<Note>(access.UserId, HomeCloudKinds.Note, cancellationToken);
+        string? folder = null;
+        try
+        {
+            var requestedFolder = OptionalString(arguments, "folder");
+            folder = requestedFolder is null ? null : NoteWidgetSettings.NormalizeFolder(requestedFolder);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new ToolFailure(exception.Message);
+        }
+        var notes = folder is null
+            ? await _store.ListAsync<Note>(access.UserId, HomeCloudKinds.Note, cancellationToken)
+            : await _store.ListNotesAsync(access.UserId, folder, cancellationToken);
         var result = new JsonArray();
 
         foreach (var note in notes
@@ -657,25 +669,29 @@ public sealed class McpService
             throw new ToolFailure("Die Notiz ist leer.");
         }
 
-        var once = string.Equals(title, "Postit", StringComparison.OrdinalIgnoreCase);
-        if (once) title = "Postit";
+        string folder;
+        try
+        {
+            folder = NoteWidgetSettings.NormalizeFolder(OptionalString(arguments, "folder"));
+        }
+        catch (ArgumentException exception)
+        {
+            throw new ToolFailure(exception.Message);
+        }
         var note = new Note
         {
             Title = title,
             Body = body,
+            Folder = folder,
             Pinned = OptionalBool(arguments, "pinned") ?? false,
             UpdatedAt = DateTimeOffset.UtcNow,
         };
         note.BaseVersion = NoteBase(note);
 
-        var saved = await _store.CreateNoteAsync(note, access.UserId, access.UserName, once, cancellationToken);
-        if (saved is null)
-        {
-            throw new ToolFailure("Das Postit gibt es schon. Ergänze es mit append_to_note.");
-        }
-
+        await _store.SaveAsync(note, access.UserId, access.UserName, HomeCloudKinds.Note,
+            cancellationToken: cancellationToken);
         await _store.CommitAsync(cancellationToken);
-        return NoteData(saved);
+        return NoteData(note);
     }
 
     private async Task<JsonObject> AppendToNoteAsync(JsonObject arguments, AssistantAccess access,
@@ -741,6 +757,7 @@ public sealed class McpService
         ["id"] = note.Id,
         ["title"] = note.Title,
         ["body"] = note.Body,
+        ["folder"] = note.Folder,
         ["pinned"] = note.Pinned,
         ["baseVersion"] = note.BaseVersion,
         ["updatedAt"] = Node(note.UpdatedAt),

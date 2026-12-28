@@ -27,6 +27,7 @@ public sealed class Note : HomeCloudEntity
 {
     public string Title { get; set; } = "";
     public string Body { get; set; } = "";
+    public string Folder { get; set; } = NoteWidgetSettings.DefaultFolder;
     public bool Pinned { get; set; }
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public string BaseVersion { get; set; } = "";
@@ -49,6 +50,11 @@ public sealed class CalendarEvent : HomeCloudEntity
     public DateTimeOffset? EndsAt { get; set; }
     public string ICal { get; set; } = "";
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class NoteFolder : HomeCloudEntity
+{
+    public string Name { get; set; } = "";
 }
 
 public sealed class LinkItem : HomeCloudEntity
@@ -95,6 +101,7 @@ public static class HomeCloudKinds
     public const string Widget = "widget";
     public const string WidgetDefault = "widget-default";
     public const string Note = "note";
+    public const string NoteFolder = "note-folder";
     public const string Event = "event";
     public const string Link = "link";
     public const string AppPassword = "app-password";

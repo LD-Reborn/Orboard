@@ -5,10 +5,12 @@
   var notePath = $"{Model.Path}/{(postit ? "postit" : "notes")}";
   var action = $"{notePath}/{(note.Id == 0 ? "" : note.Id.ToString())}";
   var cancel = postit ? Model.Path : $"{Model.Path}/notes";
+  var self = note.Id > 0 ? $"{notePath}/{note.Id}" : $"/w/{Model.Instance.Id}";
 }
 <form class="note-card note-form @(postit ? "postit" : "")" method="post" action="@action"
-  hx-target="#w-@Model.Instance.Id" data-self="/w/@Model.Instance.Id" data-url="@notePath"
-  data-note="@(note.Id == 0 ? "" : note.Id.ToString())" data-base="@note.BaseVersion">
+  hx-target="#w-@Model.Instance.Id" data-self="@self" data-url="@notePath"
+  data-note="@(note.Id == 0 ? "" : note.Id.ToString())" data-base="@note.BaseVersion"
+  data-folder="@note.Folder" data-widget-id="@Model.Instance.Id">
   @Html.AntiForgeryToken()
   @if (note.Id != 0)
   {
@@ -18,7 +20,7 @@
   <div class="actions">
     @if (!postit)
     {
-      <a href="@Model.Path/notes">← Alle</a>
+      <a href="@Model.Path/notes" hx-get="@Model.Path/notes" hx-target="#w-@Model.Instance.Id">← Alle</a>
     }
     <button type="submit">Fertig</button>
     <span class="save-state" role="status"></span>
@@ -33,14 +35,7 @@
     <button type="button" data-format="bullet" title="Liste" aria-label="Liste">•</button>
     <button type="button" data-format="number" title="Nummerierte Liste" aria-label="Nummerierte Liste">1.</button>
   </div>
-  @if (postit)
-  {
-    <input type="hidden" name="title" value="Postit">
-  }
-  else
-  {
-    <input name="title" value="@Model.NoteOwnTitle" placeholder="Titel (optional)" aria-label="Titel" autocomplete="off">
-  }
+  <input name="title" value="@note.Title" placeholder="Titel (optional)" aria-label="Titel" autocomplete="off">
   <textarea name="body" rows="6" placeholder="Einfach losschreiben …" aria-label="Text" autofocus>@note.Body</textarea>
-  <a href="@cancel">Abbrechen</a>
+  <a href="@cancel" hx-get="@cancel" hx-target="#w-@Model.Instance.Id">Abbrechen</a>
 </form>

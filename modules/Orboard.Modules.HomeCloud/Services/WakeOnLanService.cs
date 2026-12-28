@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -117,6 +118,32 @@ public sealed class WakeOnLanService : IWakeOnLanService
         }
 
         return result;
+    }
+
+    public async Task<bool> IsReachableAsync(
+        WolDevice device,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        var normalizedMacAddress = NormalizeMacAddress(device.Mac);
+        var completeNeighbors = await ReadNeighborTableAsync(cancellationToken).ConfigureAwait(false);
+        var allNeighbors = await ReadNeighborTableAsync(cancellationToken, includeIncomplete: true)
+            .ConfigureAwait(false);
+        allNeighbors.TryGetValue(normalizedMacAddress, out var neighborIpAddress);
+        var targetIpAddress = string.IsNullOrWhiteSpace(device.Ip) ? neighborIpAddress : device.Ip;
+        if (string.IsNullOrWhiteSpace(targetIpAddress))
+        {
+            return false;
+        }
+
+        var (answered, attempted) = await PingAsync(targetIpAddress, cancellationToken).ConfigureAwait(false);
+        if (attempted)
+        {
+            return answered;
+        }
+
+        // Wenn Ping auf diesem Host nicht erlaubt ist, bleibt ARP als grober Fallback.
+        return completeNeighbors.ContainsKey(normalizedMacAddress);
     }
 
     public async Task<IReadOnlyList<WolDeviceScanResult>> ScanNetworkAsync(
@@ -404,8 +431,81 @@ public sealed class WakeOnLanService : IWakeOnLanService
         return true;
     }
 
+    private static async Task<(bool Answered, bool Attempted)> PingAsync(
+        string ipAddress, CancellationToken cancellationToken)
+    {
+        if (!TryParseIPv4(ipAddress, out var address) || address is null)
+        {
+            return (false, false);
+        }
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = OperatingSystem.IsLinux() ? "/usr/bin/ping" : "ping",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add("1");
+        startInfo.ArgumentList.Add("-W");
+        startInfo.ArgumentList.Add("1");
+        startInfo.ArgumentList.Add("-n");
+        startInfo.ArgumentList.Add(address.ToString());
+
+        Process? process;
+        try
+        {
+            process = Process.Start(startInfo);
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return (false, false);
+        }
+        if (process is null)
+        {
+            return (false, false);
+        }
+
+        using (process)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromMilliseconds(1200));
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+                return (process.ExitCode == 0, true);
+            }
+            catch (OperationCanceledException)
+            {
+                try
+                {
+                    if (!process.HasExited)
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                }
+                catch (Exception)
+                {
+                    // Der Prozess wird bestmöglich beendet; der Timeout bleibt maßgeblich.
+                }
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    return (false, true);
+                }
+                throw;
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                return (false, true);
+            }
+        }
+    }
+
     private async Task<Dictionary<string, string>> ReadNeighborTableAsync(
-        CancellationToken cancellationToken, bool filterNetworkDevices = false)
+        CancellationToken cancellationToken, bool filterNetworkDevices = false,
+        bool includeIncomplete = false)
     {
         var neighbors = new Dictionary<string, string>(StringComparer.Ordinal);
         var ownMacs = filterNetworkDevices ? GetOwnMacAddresses() : null;
@@ -432,8 +532,12 @@ public sealed class WakeOnLanService : IWakeOnLanService
                 || !TryParseIPv4(fields[0], out var ipAddress)
                 || ipAddress is null
                 || !TryParseArpFlags(fields[2], out var flags)
-                || (flags & ArpFlagComplete) == 0
+                || (!includeIncomplete && (flags & ArpFlagComplete) == 0)
                 || !TryNormalizeMacAddress(fields[3], out var macAddress))
+            {
+                continue;
+            }
+            if (string.Equals(macAddress, "00:00:00:00:00:00", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }

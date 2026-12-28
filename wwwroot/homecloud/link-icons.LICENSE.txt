@@ -1,6 +1,14 @@
 Link icon pack
 
-Tabler Icons: MIT License, https://tabler.io/icons
-Simple Icons: CC0, https://simpleicons.org
+Tabler Icons: MIT License, Copyright (c) 2020-2026 Paweł Kuna.
+See tabler-LICENSE.txt for the complete license.
 
-Die SVG-Symbole werden mit currentColor dargestellt. Die Pack-Definition steht in link-icons.svg.
+Simple Icons: CC0 1.0 Universal.
+See https://creativecommons.org/publicdomain/zero/1.0/ for the license text.
+
+FontAwesome Free is used by the separate fontawesome-icons.json pack.
+See ICON-LICENSES.md and fontawesome/LICENSE.txt for all notices.
+
+The SVG symbols use currentColor. The pack definitions are in link-icons.svg.
+The complete Tabler outline pack and its metadata are in tabler-icons.svg and
+tabler-icons.json; the same MIT license applies.

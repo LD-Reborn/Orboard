@@ -178,19 +178,33 @@
     }
   }
 
+  function closeWolSymbolPopovers() {
+    document.querySelectorAll('[data-wol-symbol-popover]').forEach(popover => {
+      popover.hidden = true;
+      popover.closest('.wol-symbol-popover-root')
+        ?.querySelector('[data-wol-symbol-toggle]')?.setAttribute('aria-expanded', 'false');
+    });
+  }
+
   document.addEventListener('click', event => {
     if (!(event.target instanceof Element)) return;
-    const button = event.target.closest('.wol-icon-button');
-    if (!button) return;
-    event.preventDefault();
-    const popover = button.nextElementSibling;
-    if (!popover) return;
-    if (typeof popover.showPopover === 'function') {
-      if (popover.matches(':popover-open')) popover.hidePopover();
-      else popover.showPopover();
-    } else {
-      popover.classList.toggle('wol-offen');
+    const toggle = event.target.closest('[data-wol-symbol-toggle]');
+    if (toggle) {
+      event.preventDefault();
+      const root = toggle.closest('.wol-symbol-popover-root');
+      const popover = root?.querySelector('[data-wol-symbol-popover]');
+      if (!popover) return;
+      const open = popover.hidden;
+      closeWolSymbolPopovers();
+      popover.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      return;
     }
+    if (!event.target.closest('.wol-symbol-popover-root')) closeWolSymbolPopovers();
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeWolSymbolPopovers();
   });
 
   document.addEventListener('change', event => {
@@ -203,9 +217,7 @@
     if (hidden) hidden.value = radio.value;
     const use = select.querySelector('.wol-icon-button use');
     if (use) use.setAttribute('href', `#wol-${radio.value || 'unbekannt'}`);
-    const popover = select.querySelector('.wol-popover');
-    if (popover?.classList.contains('wol-offen')) popover.classList.remove('wol-offen');
-    else if (typeof popover?.hidePopover === 'function') popover.hidePopover();
+    closeWolSymbolPopovers();
   });
 
   document.querySelectorAll('.wol-device-manager').forEach(load);

@@ -4,14 +4,18 @@
 
   const imagePrefix = 'image:';
   const packPrefix = 'pack:';
+  const tablerPrefix = 'tabler:';
   const fontAwesomePrefix = 'fa:';
   const faviconValue = 'favicon';
   const loading = new WeakSet();
   const rowTemplates = new WeakMap();
   let rowSequence = 0;
   let linkSpriteRequested = false;
+  let tablerSpriteRequested = false;
   let iconPackPromise = null;
   let iconPackItems = [];
+  let tablerPackPromise = null;
+  let tablerItems = [];
 
   function loadLinkSprite() {
     if (linkSpriteRequested || document.getElementById('link-icons')) return;
@@ -27,6 +31,36 @@
         }
       })
       .catch(() => { linkSpriteRequested = false; });
+  }
+
+  function loadTablerSprite() {
+    if (tablerSpriteRequested || document.getElementById('tabler-icons')) return;
+    tablerSpriteRequested = true;
+    fetch('/homecloud/tabler-icons.svg', { credentials: 'same-origin' })
+      .then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.text();
+      })
+      .then(sprite => {
+        if (!document.getElementById('tabler-icons')) {
+          document.body.insertAdjacentHTML('afterbegin', sprite);
+        }
+      })
+      .catch(() => { tablerSpriteRequested = false; });
+  }
+
+  function tablerSvg(key) {
+    if (!/^[a-z0-9-]+$/.test(key)) return null;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'wol-icon tabler-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '20');
+    svg.setAttribute('height', '20');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', `#tabler-${key}`);
+    svg.appendChild(use);
+    return svg;
   }
 
   function fontAwesomeParts(value) {
@@ -56,6 +90,25 @@
     return iconPackPromise;
   }
 
+  async function getTablerItems() {
+    if (!tablerPackPromise) {
+      tablerPackPromise = fetch('/homecloud/tabler-icons.json', { credentials: 'same-origin' })
+        .then(response => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json();
+        })
+        .then(items => {
+          tablerItems = Array.isArray(items) ? items : [];
+          return tablerItems;
+        })
+        .catch(error => {
+          tablerPackPromise = null;
+          throw error;
+        });
+    }
+    return tablerPackPromise;
+  }
+
   function iconPackEntries(picker) {
     const query = (picker.querySelector('[data-icon-pack-search]')?.value || '')
       .trim().toLowerCase();
@@ -73,30 +126,61 @@
     });
   }
 
+  function packSource(picker) {
+    return picker.querySelector('[data-icon-pack-source]')?.value || 'fontawesome';
+  }
+
+  function tablerEntries(picker) {
+    const query = (picker.querySelector('[data-icon-pack-search]')?.value || '')
+      .trim().toLowerCase();
+    return tablerItems.filter(item => {
+      if (!query) return true;
+      const terms = Array.isArray(item.terms) ? item.terms.join(' ') : '';
+      return `${item.key} ${item.label} ${terms}`.toLowerCase().includes(query);
+    }).map(item => ({ item, style: 'tabler' }));
+  }
+
   function renderIconPackPicker(picker) {
     const grid = picker.querySelector('[data-icon-pack-grid]');
     if (!grid) return;
-    const entries = iconPackEntries(picker);
+    const source = packSource(picker);
+    const styleSelect = picker.querySelector('[data-icon-pack-style]');
+    if (styleSelect) styleSelect.hidden = source === 'tabler';
+    const entries = source === 'tabler' ? tablerEntries(picker) : iconPackEntries(picker);
     const shown = Number(picker.dataset.shown || 120);
     const visible = entries.slice(0, shown);
     const row = picker.closest('[data-link-id], [data-link-new]');
-    const current = fontAwesomeParts(row?.querySelector('[data-field="icon"]')?.value || '');
+    const currentValue = row?.querySelector('[data-field="icon"]')?.value || '';
+    const current = fontAwesomeParts(currentValue);
+    const currentTabler = currentValue.startsWith(tablerPrefix) ? currentValue.slice(tablerPrefix.length) : '';
     grid.replaceChildren();
     visible.forEach(({ item, style }) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'link-pack-choice fontawesome-choice';
-      button.dataset.faStyle = style;
-      button.dataset.faKey = item.key;
-      const selected = current && current.style === style && current.key === item.key;
-      button.classList.toggle('is-selected', selected);
-      button.setAttribute('aria-pressed', String(Boolean(selected)));
-      button.title = `${item.label} (${style})`;
-      button.setAttribute('aria-label', button.title);
-      const icon = document.createElement('i');
-      icon.className = `fa-${style} fa-${item.key} link-font-awesome-icon`;
-      icon.setAttribute('aria-hidden', 'true');
-      button.appendChild(icon);
+      if (source === 'tabler') {
+        button.className = 'link-pack-choice tabler-choice';
+        button.dataset.tablerIcon = item.key;
+        const selected = currentTabler === item.key;
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', String(Boolean(selected)));
+        button.title = item.label;
+        button.setAttribute('aria-label', item.label);
+        const svg = tablerSvg(item.key);
+        if (svg) button.appendChild(svg);
+      } else {
+        button.className = 'link-pack-choice fontawesome-choice';
+        button.dataset.faStyle = style;
+        button.dataset.faKey = item.key;
+        const selected = current && current.style === style && current.key === item.key;
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', String(Boolean(selected)));
+        button.title = `${item.label} (${style})`;
+        button.setAttribute('aria-label', button.title);
+        const icon = document.createElement('i');
+        icon.className = `fa-${style} fa-${item.key} link-font-awesome-icon`;
+        icon.setAttribute('aria-hidden', 'true');
+        button.appendChild(icon);
+      }
       grid.appendChild(button);
     });
     if (visible.length === 0) {
@@ -114,14 +198,18 @@
 
   async function ensureIconPackPicker(picker) {
     if (!picker || picker.dataset.loading === 'true') return;
-    if (picker.dataset.loaded === 'true') {
+    const source = packSource(picker);
+    if (picker.dataset.loadedSource === source) {
       renderIconPackPicker(picker);
       return;
     }
     picker.dataset.loading = 'true';
     try {
-      await getIconPackItems();
-      picker.dataset.loaded = 'true';
+      if (source === 'tabler') {
+        await getTablerItems();
+        loadTablerSprite();
+      } else await getIconPackItems();
+      picker.dataset.loadedSource = source;
       renderIconPackPicker(picker);
     } catch {
       const grid = picker.querySelector('[data-icon-pack-grid]');
@@ -217,6 +305,7 @@
   function modeFor(value) {
     if (value.startsWith(imagePrefix)) return 'image';
     if (value === faviconValue) return 'favicon';
+    if (value.startsWith(tablerPrefix)) return 'tabler';
     if (value.startsWith(fontAwesomePrefix)) return 'fontawesome';
     if (value.startsWith(packPrefix)) return 'pack';
     return 'unicode';
@@ -268,6 +357,14 @@
         image.alt = '';
         image.src = url;
         preview.appendChild(image);
+        return;
+      }
+    }
+
+    if (value.startsWith(tablerPrefix)) {
+      const svg = tablerSvg(value.slice(tablerPrefix.length));
+      if (svg) {
+        preview.appendChild(svg);
         return;
       }
     }
@@ -472,11 +569,16 @@
     const container = target.closest?.('.link-manager');
     const row = target.closest?.('[data-link-id], [data-link-new]');
     if (!container) return;
+    const packPicker = target.closest('[data-link-icon-pack-picker]');
+    if (packPicker && target.matches('[data-icon-pack-source]')) {
+      packPicker.dataset.shown = '120';
+      ensureIconPackPicker(packPicker);
+      return;
+    }
     if (row && target.matches('[data-link-icon-file]')) {
       uploadIcon(container, row, target);
       return;
     }
-    const packPicker = target.closest('[data-link-icon-pack-picker]');
     if (packPicker && target.matches('[data-icon-pack-style]')) {
       packPicker.dataset.shown = '120';
       ensureIconPackPicker(packPicker);
@@ -502,7 +604,6 @@
     if (add) {
       event.preventDefault();
       addNewRow(container);
-      showStatus(container, 'Neue Leerzeile hinzugefügt. Speichere die Seite, um alle Links zu übernehmen.');
       return;
     }
 
@@ -515,9 +616,9 @@
       row.remove();
       if (!container.querySelector('[data-link-new]')) addNewRow(container);
       syncLinksJson(container);
-      showStatus(container, wasNew
-        ? 'Die neue Zeile wurde entfernt.'
-        : 'Der Link wird beim Speichern der gesamten Seite entfernt.');
+      if (!wasNew) {
+        showStatus(container, 'Der Link wird beim Speichern der gesamten Seite entfernt.');
+      }
       return;
     }
 
@@ -559,6 +660,17 @@
       const style = fontAwesomeChoice.dataset.faStyle || 'solid';
       const key = fontAwesomeChoice.dataset.faKey || '';
       setIcon(row, `${fontAwesomePrefix}${style}:${key}`);
+      closeRowPopovers(row);
+      syncLinksJson(container);
+      return;
+    }
+
+    const tablerChoice = target.closest('[data-tabler-icon]');
+    if (tablerChoice) {
+      event.preventDefault();
+      const row = tablerChoice.closest('[data-link-id], [data-link-new]');
+      if (!row) return;
+      setIcon(row, `${tablerPrefix}${tablerChoice.dataset.tablerIcon || ''}`);
       closeRowPopovers(row);
       syncLinksJson(container);
       return;

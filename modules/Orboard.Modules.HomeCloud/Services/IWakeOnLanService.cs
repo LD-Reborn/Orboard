@@ -57,6 +57,14 @@ public interface IWakeOnLanService
         IEnumerable<WolDevice> devices,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Prüft aktiv, ob ein Gerät aktuell erreichbar ist. Verwendet die gespeicherte IP oder
+    /// die aus der Nachbartabelle ermittelte Adresse und einen ICMP-Echo mit kurzem Timeout.
+    /// </summary>
+    Task<bool> IsReachableAsync(
+        WolDevice device,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Sucht alle vollständigen Einträge in der Nachbartabelle.</summary>
     Task<IReadOnlyList<WolDeviceScanResult>> ScanNetworkAsync(
         CancellationToken cancellationToken = default);

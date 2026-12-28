@@ -141,6 +141,16 @@ else if (Model.LegacyType == "wol")
     <p>Speichere das Widget zuerst, um Geräte hinzuzufügen.</p>
   }
 }
+else if (Model.LegacyType is "notes" or "postit")
+{
+  <hr />
+  <h3>Notizen-Ordner</h3>
+  <div class="form-group">
+    <label asp-for="Folder">Ordner</label>
+    <input asp-for="Folder" class="form-control" maxlength="100" placeholder="Allgemein">
+    <small class="text-muted">Einen vorhandenen Ordnernamen wählen oder einen neuen Namen eingeben, um ihn anzulegen.</small>
+  </div>
+}
 else if (Model.LegacyType == "links")
 {
   <hr />

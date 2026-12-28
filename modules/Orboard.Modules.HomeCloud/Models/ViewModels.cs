@@ -28,6 +28,7 @@ public sealed class WidgetViewModel
     public int Column => Instance.X + 1;
     public int Row => Instance.Y + 1;
     public bool Edit { get; set; }
+    public string Folder { get; set; } = NoteWidgetSettings.DefaultFolder;
     public IReadOnlyList<Note> Notes { get; set; } = [];
     public Note? Note { get; set; }
     public string NoteOwnTitle { get; set; } = "";

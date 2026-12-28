@@ -394,7 +394,8 @@ header :is(button, .button, select) {
 }
 
 .icon .link-image-icon,
-.icon .link-pack-icon {
+.icon .link-pack-icon,
+.icon .tabler-icon {
   width: 20px;
   height: 20px;
   object-fit: contain;

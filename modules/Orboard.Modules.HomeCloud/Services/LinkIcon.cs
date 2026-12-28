@@ -5,6 +5,7 @@ public static class LinkIcon
 {
     public const string ImagePrefix = "image:";
     public const string PackPrefix = "pack:";
+    public const string TablerPrefix = "tabler:";
     public const string FontAwesomePrefix = "fa:";
     public const string Favicon = "favicon";
 
@@ -42,6 +43,16 @@ public static class LinkIcon
         IsPack(value) && PackChoices.Any(choice =>
             string.Equals(choice.Key, PackKey(value), StringComparison.Ordinal));
 
+    public static bool IsTabler(string? value) =>
+        value?.StartsWith(TablerPrefix, StringComparison.Ordinal) == true;
+
+    public static string TablerKey(string? value) =>
+        IsTabler(value) ? value![TablerPrefix.Length..] : "";
+
+    public static bool IsValidTabler(string? value) =>
+        IsTabler(value) && TablerKey(value).Length > 0 && TablerKey(value).All(character =>
+            char.IsAsciiLetterOrDigit(character) || character == '-');
+
     public static bool IsFontAwesome(string? value) =>
         value?.StartsWith(FontAwesomePrefix, StringComparison.Ordinal) == true;
 
@@ -75,7 +86,7 @@ public static class LinkIcon
         string.Equals(value, Favicon, StringComparison.Ordinal);
 
     public static string UnicodeValue(string? value) =>
-        IsImage(value) || IsFavicon(value) || IsPack(value) || IsFontAwesome(value) ? "" : value ?? "";
+        IsImage(value) || IsFavicon(value) || IsPack(value) || IsTabler(value) || IsFontAwesome(value) ? "" : value ?? "";
 
     public static string? FaviconUrl(string? targetUrl)
     {

@@ -1,0 +1,12 @@
+FontAwesome Free 7.3.1
+
+Copyright (c) 2026 Fonticons, Inc. (https://fontawesome.com)
+
+Icons: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Fonts: SIL Open Font License 1.1
+Code: MIT License
+
+Source: https://github.com/FortAwesome/Font-Awesome
+Metadata: official icons.yml, converted to fontawesome-icons.json without changing icon definitions.
+CSS and webfonts: unmodified files from the official 7.3.1 distribution.
+The complete license is included in LICENSE.txt. See ../ICON-LICENSES.md for pack-wide notices.

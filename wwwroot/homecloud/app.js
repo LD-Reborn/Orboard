@@ -87,6 +87,9 @@
   function loadSprite() {
     loadSvgSprite('/homecloud/wol-icons.svg', 'wol-icons');
     loadSvgSprite('/homecloud/link-icons.svg', 'link-icons');
+    if (document.querySelector('.tabler-icon')) {
+      loadSvgSprite('/homecloud/tabler-icons.svg', 'tabler-icons');
+    }
   }
 
   function showDot(status, online, onlineLabel, offlineLabel) {

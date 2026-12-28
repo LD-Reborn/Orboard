@@ -32,10 +32,13 @@ public sealed class WidgetRenderer(
         };
         if (instance.Type is "notes" or "postit")
         {
-            model.Notes = await store.ListAsync<Note>(user.Id, HomeCloudKinds.Note, ct);
+            var folder = NoteWidgetSettings.ReadFolder(instance.Config);
+            model.Folder = folder;
+            model.Notes = await store.ListNotesAsync(user.Id, folder, ct);
             if (instance.Type == "postit")
             {
-                model.Note = model.Notes.FirstOrDefault(note => note.Title == "Postit") ?? new Note { Title = "Postit" };
+                model.Note = model.Notes.OrderByDescending(note => note.UpdatedAt).FirstOrDefault() ??
+                    new Note { Title = "Postit", Folder = folder };
                 model.NoteHtml = markdown.ToHtml(model.Note.Body);
             }
         }

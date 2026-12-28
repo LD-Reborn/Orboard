@@ -45,6 +45,7 @@ else
         var imageUrl = LinkIcon.IsValidImage(link.Icon) ? LinkIcon.ImageUrl(link.Icon) : "";
         var faviconUrl = LinkIcon.FaviconUrl(link.Url);
         var packKey = LinkIcon.PackKey(link.Icon);
+        var tablerKey = LinkIcon.TablerKey(link.Icon);
         var fontAwesomeClass = LinkIcon.FontAwesomeCssClass(link.Icon);
         <a class="tile" href="@link.Url" target="_blank" rel="noopener noreferrer">
           <span class="icon" aria-hidden="true">
@@ -59,6 +60,10 @@ else
             else if (!string.IsNullOrWhiteSpace(fontAwesomeClass))
             {
               <i class="@fontAwesomeClass link-font-awesome-icon" aria-hidden="true"></i>
+            }
+            else if (LinkIcon.IsValidTabler(link.Icon))
+            {
+              <svg class="wol-icon tabler-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#tabler-@tablerKey"></use></svg>
             }
             else if (LinkIcon.IsValidPack(link.Icon))
             {

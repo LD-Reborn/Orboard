@@ -118,7 +118,8 @@ public sealed class CmsHomeController(
             instance.Type = legacyType;
             instance.Config = widgetPart.Config;
 
-            var rendered = await renderer.RenderAsync(instance, user, edit: false, cancellationToken);
+            var rendered = await renderer.RenderAsync(instance, user,
+                edit: instance.Type is "notes" or "postit", cancellationToken);
             if (widget.TryGet<TitlePart>(out var titlePart) && !string.IsNullOrWhiteSpace(titlePart.Title))
             {
                 rendered.Title = titlePart.Title;

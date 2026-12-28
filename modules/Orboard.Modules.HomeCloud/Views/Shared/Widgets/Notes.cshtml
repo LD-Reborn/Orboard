@@ -1,19 +1,21 @@
 @model Orboard.Modules.HomeCloud.Models.WidgetViewModel
 @{
   var postit = Model.Instance.Type == "postit";
-  var note = Model.Note ?? new Orboard.Modules.HomeCloud.Models.Note { Title = "Postit" };
+  var note = Model.Note ?? new Orboard.Modules.HomeCloud.Models.Note { Title = "Postit", Folder = Model.Folder };
   var notePath = $"{Model.Path}/{(postit ? "postit" : "notes")}";
+  var self = postit && note.Id > 0 ? $"{Model.Path}/postit/{note.Id}" : $"/w/{Model.Instance.Id}";
 }
 @if (postit)
 {
-  <div class="postit note-card" hx-target="#w-@Model.Instance.Id" data-self="/w/@Model.Instance.Id"
-    data-url="@notePath" data-note="@note.Id" data-base="@note.BaseVersion">
+  <div class="postit note-card" hx-target="#w-@Model.Instance.Id" data-self="@self"
+    data-url="@notePath" data-note="@note.Id" data-base="@note.BaseVersion"
+    data-folder="@Model.Folder" data-widget-id="@Model.Instance.Id">
     <h3>@note.Title</h3>
     <div class="markdown">@Html.Raw(Model.NoteHtml ?? "")</div>
     <div class="actions">
       @if (Model.Edit || note.Id != 0)
       {
-        <a data-edit href="@notePath/@note.Id/edit">Bearbeiten</a>
+        <a data-edit href="@notePath/@note.Id/edit" hx-get="@notePath/@note.Id/edit" hx-target="#w-@Model.Instance.Id">Bearbeiten</a>
       }
       <span class="save-state" role="status"></span>
     </div>
@@ -21,21 +23,23 @@
 }
 else
 {
-  <div class="note-card note-list" hx-target="#w-@Model.Instance.Id" data-self="/w/@Model.Instance.Id">
+  <div class="note-card note-list" hx-target="#w-@Model.Instance.Id" data-self="/w/@Model.Instance.Id" data-folder="@Model.Folder">
     @if (Model.Edit)
     {
-      <div class="actions"><a href="@Model.Path/notes/new">+ Neue Notiz</a></div>
+      <div class="actions"><a href="@Model.Path/notes/new" hx-get="@Model.Path/notes/new" hx-target="#w-@Model.Instance.Id">+ Neue Notiz</a></div>
     }
     <ul class="notes">
       @foreach (var item in Model.Notes.OrderByDescending(n => n.Pinned).ThenByDescending(n => n.UpdatedAt))
       {
         <li>
-          <a href="@Model.Path/notes/@item.Id">@(string.IsNullOrWhiteSpace(item.Title) ? "Leere Notiz" : item.Title)</a>
+          <a href="@Model.Path/notes/@item.Id" hx-get="@Model.Path/notes/@item.Id" hx-target="#w-@Model.Instance.Id"
+             data-note-id="@item.Id" data-folder="@item.Folder">@(string.IsNullOrWhiteSpace(item.Title) ? "Leere Notiz" : item.Title)</a>
           <time datetime="@item.UpdatedAt.ToString("O")">@item.UpdatedAt.LocalDateTime.ToString("dd.MM.yyyy HH:mm")</time>
           @if (Model.Edit)
           {
-            <a href="@Model.Path/notes/@item.Id/edit">Bearbeiten</a>
-            <form method="post" action="@Model.Path/notes/@item.Id" style="display:inline">
+            <a href="@Model.Path/notes/@item.Id/edit" hx-get="@Model.Path/notes/@item.Id/edit" hx-target="#w-@Model.Instance.Id">Bearbeiten</a>
+            <form method="post" action="@Model.Path/notes/@item.Id" style="display:inline"
+                  data-delete-note data-note-id="@item.Id" data-widget-id="@Model.Instance.Id">
               @Html.AntiForgeryToken()
               <input type="hidden" name="_method" value="DELETE">
               <button type="submit">Löschen</button>
@@ -45,7 +49,7 @@ else
       }
       @if (Model.Notes.Count == 0)
       {
-        <li class="hint">Noch keine Notizen.</li>
+        <li class="hint">Noch keine Notizen in @Model.Folder.</li>
       }
     </ul>
   </div>

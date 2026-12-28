@@ -39,6 +39,13 @@ public sealed class HomeCloudStore(ISession session)
         }).ToList();
     }
 
+    public async Task<IReadOnlyList<Note>> ListNotesAsync(
+        string userId, string? folder, CancellationToken cancellationToken = default)
+    {
+        var notes = await ListAsync<Note>(userId, HomeCloudKinds.Note, cancellationToken);
+        return notes.Where(note => NoteWidgetSettings.FolderEquals(note.Folder, folder)).ToList();
+    }
+
     public async Task<T?> GetAsync<T>(long id, string userId, string kind, CancellationToken cancellationToken = default)
         where T : HomeCloudEntity
     {
@@ -90,17 +97,15 @@ public sealed class HomeCloudStore(ISession session)
         record.UserId = userId;
         record.Kind = kind;
 
-        // Der Separate-Postit-Index wird ausschließlich für diese eine
-        // benutzerspezifische Ressource gefüllt. Das Umbenennen weg von
-        // "Postit" entfernt den Schlüssel wieder.
         if (entity is Note note && kind == HomeCloudKinds.Note)
         {
-            if (string.Equals(note.Title, "Postit", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(note.Folder))
             {
-                key = HomeCloudKinds.PostitKey;
+                note.Folder = NoteWidgetSettings.DefaultFolder;
             }
-            else if (string.Equals(key, HomeCloudKinds.PostitKey, StringComparison.Ordinal) ||
-                     key is null && string.Equals(record.Key, HomeCloudKinds.PostitKey, StringComparison.Ordinal))
+            // Browser-Notizen sind gewöhnliche Notizen. Ein alter Postit-Schlüssel
+            // wird beim Speichern entfernt, statt eine benutzerweite Singleton-Regel zu erzwingen.
+            if (key is null && string.Equals(record.Key, HomeCloudKinds.PostitKey, StringComparison.Ordinal))
             {
                 key = "";
             }

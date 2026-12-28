@@ -26,6 +26,7 @@ public class HomeCloudWidgetEditViewModel
     public string AntiForgeryToken { get; set; } = "";
     public string? WolDevicesJson { get; set; }
     public string? LinksJson { get; set; }
+    public string Folder { get; set; } = NoteWidgetSettings.DefaultFolder;
     public int Height { get; set; } = 4;
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
