@@ -12,15 +12,15 @@ Orboard ist eine modulare HomeCloud- und Dashboard-Anwendung auf Basis von ASP.N
 
 ## Screenshots
 
-Die folgenden illustrativen Ansichten enthalten bewusst keine Infrastrukturinformationen.
+Die folgenden Screenshots stammen aus der Anwendung. Sensible Inhalte und Infrastrukturinformationen sind maskiert.
 
 ### Frontend
 
-![Illustratives Orboard-Frontend](docs/screenshots/frontend.png)
+![Orboard-Frontend mit maskierten Inhalten](docs/screenshots/frontend.png)
 
 ### Backend
 
-![Illustrativer Orboard-Backend-Editor](docs/screenshots/backend.png)
+![Orboard-Backend-Editor mit maskierten Inhalten](docs/screenshots/backend.png)
 
 ## Weitere Dokumentation
 
