@@ -12,7 +12,7 @@ Orboard ist eine modulare HomeCloud- und Dashboard-Anwendung auf Basis von ASP.N
 
 ## Screenshots
 
-Die folgenden Screenshots stammen aus der Anwendung. Sensible Inhalte und Infrastrukturinformationen sind maskiert.
+Die folgenden Screenshots stammen aus der Anwendung. Das Frontend zeigt sechs Widgets einschließlich Wetter in Köln; sensible Notiz-, Link- und Termininhalte sind maskiert. Das Backend ist im Dark Mode und auf Titel- und Höhenfelder reduziert.
 
 ### Frontend
 
