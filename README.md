@@ -1,0 +1,27 @@
+# Orboard
+
+Orboard ist eine modulare HomeCloud- und Dashboard-Anwendung auf Basis von ASP.NET Core und Orchard Core.
+
+## Übersicht
+
+- Widget-basiertes Dashboard mit Notizen, Postit, Links, Kalender, Wetter, System, Wake-on-LAN, Dateien, Strata und Grafana
+- CMS-Seiten und Spalten mit konfigurierbaren Höhen und Sichtbarkeit
+- Notizen und Postits mit Autosave und gemeinsamer Ordnerverwaltung
+- Keycloak/OpenID-Connect-Login
+- Flexible Layouts für Frontend und Backend
+
+## Screenshots
+
+Die folgenden illustrativen Ansichten enthalten bewusst keine Infrastrukturinformationen.
+
+### Frontend
+
+![Illustratives Orboard-Frontend](docs/screenshots/frontend.png)
+
+### Backend
+
+![Illustrativer Orboard-Backend-Editor](docs/screenshots/backend.png)
+
+## Weitere Dokumentation
+
+- [SETUP.md](SETUP.md) – Einrichtung, Konfiguration und Start
