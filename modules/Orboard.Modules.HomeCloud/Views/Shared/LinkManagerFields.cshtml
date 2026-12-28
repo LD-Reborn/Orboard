@@ -3,6 +3,13 @@
   <label for="link-@Model.InstanceId-@Model.Id-name">Name</label>
   <input id="link-@Model.InstanceId-@Model.Id-name" class="form-control" data-field="name" value="@Model.Name">
 </div>
+<div class="form-group link-type-field">
+  <label for="link-@Model.InstanceId-@Model.Id-type">Typ</label>
+  <select id="link-@Model.InstanceId-@Model.Id-type" class="form-control" data-field="type">
+    <option value="external" selected="@(Model.LinkType != "internal" ? "selected" : null)">Externer Link</option>
+    <option value="internal" selected="@(Model.LinkType == "internal" ? "selected" : null)">Interner Link</option>
+  </select>
+</div>
 <div class="form-group link-icon-field">
   <label for="link-@Model.InstanceId-@Model.Id-icon">Symbol</label>
   <input type="hidden" data-field="icon" value="@Model.Icon">
@@ -42,9 +49,21 @@
   </div>
   <input type="file" accept=".png,.jpg,.jpeg,.gif,.webp,.avif,.bmp,image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp" data-link-icon-file hidden>
 </div>
-<div class="form-group link-url-field">
-  <label for="link-@Model.InstanceId-@Model.Id-url">Adresse</label>
-  <input id="link-@Model.InstanceId-@Model.Id-url" class="form-control" data-field="url" value="@Model.Url" type="url">
+<div class="link-external-target">
+  <div class="form-group link-url-field">
+    <label for="link-@Model.InstanceId-@Model.Id-url">Adresse</label>
+    <input id="link-@Model.InstanceId-@Model.Id-url" class="form-control" data-field="url" value="@Model.Url" type="url">
+  </div>
+</div>
+<div class="form-group link-internal-target" hidden>
+  <label for="link-@Model.InstanceId-@Model.Id-contentItemId">Seite</label>
+  <select id="link-@Model.InstanceId-@Model.Id-contentItemId" class="form-control" data-field="contentItemId">
+    <option value="">Seite auswählen…</option>
+    @if (!string.IsNullOrWhiteSpace(Model.ContentItemId))
+    {
+      <option value="@Model.ContentItemId" selected="selected">@Model.ContentItemId</option>
+    }
+  </select>
 </div>
 <div class="link-status-control">
   <label class="check link-status-field">

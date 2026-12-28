@@ -10,6 +10,7 @@ public sealed class DashboardViewModel
     public IReadOnlyList<WidgetViewModel> Widgets { get; set; } = [];
     public IReadOnlyList<WidgetDefinition> AvailableWidgets { get; set; } = [];
     public string AntiForgeryToken { get; set; } = "";
+    public string? Error { get; set; }
 }
 
 public sealed class WidgetDefinition
@@ -19,6 +20,7 @@ public sealed class WidgetDefinition
     public int W { get; set; }
     public int H { get; set; }
     public string Config { get; set; } = "{}";
+    public bool CreateByDefault { get; set; } = true;
 }
 
 public sealed class WidgetViewModel
@@ -28,8 +30,16 @@ public sealed class WidgetViewModel
     public int Column => Instance.X + 1;
     public int Row => Instance.Y + 1;
     public bool Edit { get; set; }
+    public bool AutoRefresh { get; set; } = true;
     public string Folder { get; set; } = NoteWidgetSettings.DefaultFolder;
+    public string? FolderContentItemId { get; set; }
+    public string? FolderVersion { get; set; }
+    public bool HasCmsFolderBinding { get; set; }
     public IReadOnlyList<Note> Notes { get; set; } = [];
+    public IReadOnlyList<CmsNote> CmsNotes { get; set; } = [];
+    public string? CmsNoteId { get; set; }
+    public IReadOnlyList<CmsNote> LegacyNotes { get; set; } = [];
+    public CmsNote? PostitNote { get; set; }
     public Note? Note { get; set; }
     public string NoteOwnTitle { get; set; } = "";
     public string? NoteHtml { get; set; }
@@ -38,9 +48,12 @@ public sealed class WidgetViewModel
     public CalendarSettingsViewModel? CalendarSettings { get; set; }
     public string UserName { get; set; } = "";
     public IReadOnlyList<LinkItem> Links { get; set; } = [];
+    public IReadOnlyList<LinkPageChoice> AvailablePages { get; set; } = [];
     public IReadOnlyList<WolDevice> Devices { get; set; } = [];
     public object? Weather { get; set; }
     public WeatherWidgetViewModel? WeatherView { get; set; }
+    public StrataWidgetViewModel? Strata { get; set; }
+    public string GrafanaUrl { get; set; } = GrafanaWidgetSettings.DefaultUrl;
     public object? Files { get; set; }
     public SystemWidgetViewModel? SystemStatus { get; set; }
     public CalendarEvent? Event { get; set; }
@@ -55,6 +68,8 @@ public sealed class WidgetViewModel
     public Orboard.Modules.HomeCloud.Services.CalendarEventDetails? EventDetails { get; set; }
     public string? Day { get; set; }
     public string? Occurrence { get; set; }
+    public string? CmsContentItemId { get; set; }
+    public string? ReturnUrl { get; set; }
     public string Path => $"/w/{Instance.Id}";
 }
 
@@ -136,6 +151,8 @@ public sealed class LinkInput
     public long Id { get; set; }
     public string Name { get; set; } = "";
     public string Url { get; set; } = "";
+    public string LinkType { get; set; } = "external";
+    public string? ContentItemId { get; set; }
     public string Icon { get; set; } = "";
     public bool CheckStatus { get; set; }
 }

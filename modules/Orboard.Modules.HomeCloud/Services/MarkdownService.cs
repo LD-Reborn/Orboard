@@ -40,10 +40,13 @@ public sealed class MarkdownService
         @"(?<![=])==(?<text>[^=\r\n]+?)==(?![=])",
         RegexOptions.CultureInvariant);
 
-    public string ToHtml(string? markdown)
+    public string ToHtml(string? markdown, bool makeTasksInteractive = true)
     {
         var html = Markdown.ToHtml(markdown ?? string.Empty, Pipeline);
-        html = MakeTasksInteractive(html);
+        if (makeTasksInteractive)
+        {
+            html = MakeTasksInteractive(html);
+        }
         html = ReplaceMarks(html);
         return UrlAttribute.Replace(html, match =>
         {

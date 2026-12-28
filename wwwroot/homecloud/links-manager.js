@@ -8,6 +8,8 @@
   const fontAwesomePrefix = 'fa:';
   const faviconValue = 'favicon';
   const loading = new WeakSet();
+  const pagesLoading = new WeakSet();
+  const pageChoices = new WeakMap();
   const rowTemplates = new WeakMap();
   let rowSequence = 0;
   let linkSpriteRequested = false;
@@ -219,6 +221,59 @@
     }
   }
 
+  function updateLinkType(row) {
+    const type = row.querySelector('[data-field="type"]')?.value || 'external';
+    const internal = type === 'internal';
+    const external = row.querySelector('.link-external-target');
+    const internalTarget = row.querySelector('.link-internal-target');
+    if (external) external.hidden = internal;
+    if (internalTarget) internalTarget.hidden = !internal;
+    const status = row.querySelector('[data-field="checkStatus"]');
+    if (status) {
+      status.disabled = internal;
+      if (internal) status.checked = false;
+    }
+  }
+
+  function populatePageSelects(container, pages) {
+    container.querySelectorAll('select[data-field="contentItemId"]').forEach(select => {
+      const current = select.value;
+      const currentText = select.selectedOptions[0]?.textContent || current;
+      select.replaceChildren(new Option('Seite auswählen…', ''));
+      for (const page of pages) {
+        select.add(new Option(`${page.title} (${page.url})`, page.id));
+      }
+      if (current && ![...select.options].some(option => option.value === current)) {
+        select.add(new Option(`${currentText} (nicht verfügbar)`, current));
+      }
+      select.value = current;
+    });
+    syncLinksJson(container);
+  }
+
+  async function loadInternalPages(container) {
+    if (pageChoices.has(container)) {
+      populatePageSelects(container, pageChoices.get(container));
+      return;
+    }
+    if (pagesLoading.has(container)) return;
+    pagesLoading.add(container);
+    try {
+      const response = await fetch(`${container.dataset.baseUrl}/links/pages`, {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' },
+      });
+      if (!response.ok || response.redirected) throw new Error(`HTTP ${response.status}`);
+      const pages = await response.json();
+      pageChoices.set(container, pages);
+      populatePageSelects(container, pages);
+    } catch {
+      showStatus(container, 'Die Seitenliste konnte nicht geladen werden.', true);
+    } finally {
+      pagesLoading.delete(container);
+    }
+  }
+
   function values(scope) {
     const result = {};
     scope.querySelectorAll('[data-field]').forEach(input => {
@@ -227,6 +282,15 @@
         : input.value;
     });
     return result;
+  }
+
+  function linkValues(scope) {
+    const data = values(scope);
+    if (data.type) {
+      data.linkType = data.type;
+      delete data.type;
+    }
+    return data;
   }
 
   function linksJsonInput(container) {
@@ -238,16 +302,16 @@
   function syncLinksJson(container) {
     const input = linksJsonInput(container);
     const newScopes = [...container.querySelectorAll('[data-link-new]')];
-    if (!input || newScopes.length === 0) return;
+    if (!input) return;
 
     const links = [...container.querySelectorAll('[data-link-id]')].map(row => ({
       id: Number(row.dataset.linkId),
-      ...values(row),
+      ...linkValues(row),
     }));
 
     for (const scope of newScopes) {
-      const data = values(scope);
-      if (data.name || data.url || data.icon) {
+      const data = linkValues(scope);
+      if (data.name || data.url || data.icon || data.contentItemId || data.linkType === 'internal') {
         links.push({ id: 0, ...data });
       }
     }
@@ -403,6 +467,7 @@
     const value = hidden.value || '';
     row.dataset.iconMode = modeFor(value);
     updatePreview(row);
+    updateLinkType(row);
   }
 
   function closeRowPopovers(row) {
@@ -433,9 +498,14 @@
       if (input.type === 'checkbox') input.checked = input.dataset.field === 'checkStatus';
       else input.value = '';
     });
+    const type = row.querySelector('[data-field="type"]');
+    if (type) type.value = 'external';
+    const contentItem = row.querySelector('[data-field="contentItemId"]');
+    if (contentItem) contentItem.value = '';
     row.dataset.iconMode = 'unicode';
     closeRowPopovers(row);
     updatePreview(row);
+    updateLinkType(row);
   }
 
   function addNewRow(container) {
@@ -454,6 +524,7 @@
     ensureRowIds(row);
     rows.appendChild(row);
     initializeRow(row);
+    loadInternalPages(container);
     syncLinksJson(container);
     return row;
   }
@@ -470,6 +541,7 @@
     if (!container.querySelector('[data-link-new]')) addNewRow(container);
     syncLinksJson(container);
     loadLinkSprite();
+    loadInternalPages(container);
   }
 
   async function load(container) {
@@ -573,6 +645,11 @@
     if (packPicker && target.matches('[data-icon-pack-source]')) {
       packPicker.dataset.shown = '120';
       ensureIconPackPicker(packPicker);
+      return;
+    }
+    if (row && target.matches('[data-field="type"]')) {
+      updateLinkType(row);
+      syncLinksJson(container);
       return;
     }
     if (row && target.matches('[data-link-icon-file]')) {

@@ -19,7 +19,7 @@
   function stateOf(card) {
     let state = states.get(card);
     if (!state) {
-      state = {queue: Promise.resolve(true), waiting: 0, failed: false, timer: 0, saved: null, changed: false};
+      state = {queue: Promise.resolve(true), waiting: 0, failed: false, timer: 0, saved: null};
       if (card.matches('form')) {
         const {title, body} = card.elements;
         state.saved = {title: title.defaultValue, body: body.defaultValue};
@@ -52,9 +52,11 @@
       throw new Error('Nicht gespeichert: Server nicht erreichbar.');
     }
     if (res.ok) {
-      const {id, base} = await res.json();
-      card.dataset.note = id;
+      const {id = '', base = card.dataset.base} = await res.json();
+      card.dataset.note = id ?? '';
       card.dataset.base = base;
+      const noteInput = card.querySelector('input[name="noteId"]');
+      if (noteInput && id) noteInput.value = id;
       return;
     }
     const reason = {
@@ -106,46 +108,55 @@
       const {note} = card.dataset;
       await send(card, note ? 'PUT' : 'POST', note ? '/' + note : '', now);
       state.saved = now;
-      state.changed = true;
       showState(card, 'Gespeichert');
+      // Auch ein reines Autosave synchronisiert Notizen- und Postit-Widget.
+      void reloadOthers(card);
     });
   }
 
-  // Lädt den Inhalt eines Widgets neu und behält die Stelle in der Liste.
+  // Ersetzt genau eine Notiz-Karte. Die Serverantwort enthält wieder eine Karte
+  // mit derselben ID; dadurch entstehen keine verschachtelten Formulare/Listen.
   async function reload(card, url) {
-    const target = card.parentElement;
-    const scroll = target.querySelector('.notes')?.scrollTop;
-    await htmx.ajax('GET', url, {target, swap: 'innerHTML'});
-    const list = target.querySelector('.notes');
+    if (!card?.isConnected || !url) return;
+    const id = card.id;
+    const scroll = card.querySelector('.notes')?.scrollTop;
+    await htmx.ajax('GET', url, {target: card, swap: 'outerHTML'});
+    const replacement = id ? document.getElementById(id) : null;
+    const list = replacement?.querySelector('.notes');
     if (list && scroll) list.scrollTop = scroll;
   }
 
-  // Dieselbe Notiz kann in mehreren Widgets stehen: Nach einer Änderung die
-  // übrigen auffrischen, außer dort wird gerade geschrieben.
-  function reloadOthers(changedIn) {
-    for (const card of document.querySelectorAll('.note-card')) {
+  const folderKey = (value) => (value || '').trim().toLocaleLowerCase('de-DE');
+  const folderIdentity = (card) => card?.dataset.folderContentItemId || folderKey(card?.dataset.folder);
+
+  // Nur Widgets desselben Ordners auffrischen und dort nicht, wo gerade
+  // geschrieben oder editiert wird.
+  async function reloadOthers(changedIn) {
+    const changedCard = changedIn?.closest?.('.note-card') ?? changedIn;
+    const folder = folderIdentity(changedCard);
+    const jobs = [];
+    for (const card of document.querySelectorAll('.note-card[data-self]')) {
+      if (card === changedCard || card === changedIn || !card.isConnected) continue;
+      if (folder && folderIdentity(card) !== folder) continue;
       const busy = card.matches('form') && (isDirty(card) || card.contains(document.activeElement));
-      if (card.parentElement !== changedIn && !busy) reload(card, card.dataset.self);
+      if (!busy) jobs.push(reload(card, card.dataset.self));
     }
+    await Promise.allSettled(jobs);
   }
 
   // Zeigt nach dem Schreiben wieder die fertige Notiz.
   async function finish(form, stayIfFocused) {
     if (!await flush(form) || !form.isConnected) return;
-    const state = stateOf(form);
-    if (state.changed) {
-      state.changed = false;
-      reloadOthers(form.parentElement);
-    }
     if (stayIfFocused && form.contains(document.activeElement)) return;
-    const {note, url, self} = form.dataset;
-    reload(form, note ? `${url}/${note}` : self);
+    const {self, widgetId} = form.dataset;
+    await reload(form, self || `/w/${widgetId}`);
   }
 
   // Anheften und Löschen ändern die Listen in anderen Widgets.
   document.addEventListener('htmx:afterRequest', (event) => {
     const {successful, target, requestConfig} = event.detail;
-    if (successful && requestConfig.verb !== 'get' && target.querySelector('.note-card')) reloadOthers(target);
+    const card = target?.closest?.('.note-card') ?? target;
+    if (successful && requestConfig.verb !== 'get' && card?.matches?.('.note-card')) reloadOthers(card);
   });
 
   document.addEventListener('input', (event) => {
@@ -162,19 +173,26 @@
     event.preventDefault();
     event.stopImmediatePropagation();
     const button = form.querySelector('button[type="submit"]');
+    const card = form.closest('.note-card');
     if (button) button.disabled = true;
     try {
       const body = new URLSearchParams(new FormData(form));
       const response = await fetch(form.action, {
-        method: 'DELETE',
+        method: 'POST',
         body: body.toString(),
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'HX-Request': 'true',
           ...csrfHeaders(),
         },
       });
       if (!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`);
-      window.location.reload();
+      if (card?.dataset.self) {
+        await reload(card, card.dataset.self);
+        await reloadOthers(card);
+      } else {
+        window.location.reload();
+      }
     } catch (error) {
       window.alert(`Löschen fehlgeschlagen: ${error.message}`);
     } finally {
@@ -209,7 +227,6 @@
     flush(card).then((ok) => {
       // Nur ungesicherter Text hält auf, ein misslungener Haken nicht.
       if (!ok && card.matches('form')) return;
-      if (stateOf(card).changed) reloadOthers(card.parentElement);
       event.detail.issueRequest(false);
     });
   });
@@ -247,7 +264,7 @@
       try {
         await send(card, 'PUT', `/${card.dataset.note}/task`, {task: box.dataset.task, checked: checked ? '1' : '0'});
         showState(card, '');
-        reloadOthers(card.parentElement);
+        reloadOthers(card);
       } catch (err) {
         box.checked = !checked;
         throw err;
@@ -399,19 +416,37 @@
   });
 
   // Öffnet eine Notiz im Postit desselben Ordners, sofern dieser auf der Seite steht.
-  const folderKey = (value) => (value || '').trim().toLocaleLowerCase('de-DE');
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
         event.shiftKey || event.altKey) return;
-    const link = event.target.closest?.('a[data-note-id][data-folder]');
+    const link = event.target.closest?.('a[data-note-id]');
     if (!link) return;
-    const folder = folderKey(link.dataset.folder);
-    const postit = [...document.querySelectorAll('.postit.note-card[data-widget-id][data-folder]')]
-      .find(card => folderKey(card.dataset.folder) === folder);
+    const linkFolderId = link.dataset.folderContentItemId;
+    const postit = [...document.querySelectorAll('.postit.note-card[data-widget-id]')]
+      .find(card => {
+        const postitFolderId = card.dataset.folderContentItemId;
+        if (linkFolderId || postitFolderId) return linkFolderId && linkFolderId === postitFolderId;
+        return folderKey(card.dataset.folder) === folderKey(link.dataset.folder);
+      });
     if (!postit) return;
-    const url = `/w/${postit.dataset.widgetId}/postit/${link.dataset.noteId}`;
+    if (link.dataset.cmsBinding === 'true' && postit.dataset.cmsBinding !== 'true') return;
+    const noteId = link.dataset.noteId;
+    if (!noteId) return;
+    const cmsContentItemId = postit.dataset.cmsContentItemId;
+    if (postit.dataset.cmsBinding === 'true' && !cmsContentItemId) return;
+    let url;
+    let target;
+    if (cmsContentItemId) {
+      const returnUrl = encodeURIComponent(window.location.pathname);
+      url = `/cms-postit/${cmsContentItemId}/edit?noteId=${encodeURIComponent(noteId)}&returnUrl=${returnUrl}`;
+      target = postit.dataset.targetId || `postit-cms-${cmsContentItemId}`;
+    } else {
+      url = `/w/${postit.dataset.widgetId}/postit/${noteId}/edit`;
+      target = `note-card-${postit.dataset.widgetId}`;
+    }
     link.href = url;
     link.setAttribute('hx-get', url);
-    link.setAttribute('hx-target', `#w-${postit.dataset.widgetId}`);
+    link.setAttribute('hx-target', `#${target}`);
+    link.setAttribute('hx-swap', 'outerHTML');
   }, true);
 })();

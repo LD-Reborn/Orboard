@@ -1,0 +1,6 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+<div class="grafana-widget">
+  <iframe src="@Model.GrafanaUrl" title="Grafana Public Dashboard" loading="lazy"
+          referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+  <p class="hint"><a href="@Model.GrafanaUrl" target="_blank" rel="noopener noreferrer">Grafana-Dashboard öffnen</a></p>
+</div>

@@ -4,6 +4,7 @@ using OrchardCore.Data.Migration;
 using OrchardCore.Flows.Models;
 using OrchardCore.Title.Models;
 using Orboard.Modules.HomeCloud.CmsMigrations;
+using Orboard.Modules.HomeCloud.ContentParts;
 
 namespace Orboard.Modules.HomeCloud.CmsMigrations;
 
@@ -12,6 +13,7 @@ public sealed class CmsColumnMigrations(IContentDefinitionManager contentDefinit
 {
     public async Task<int> CreateAsync()
     {
+        await EnsureColumnPartAsync();
         await contentDefinitionManager.AlterTypeDefinitionAsync(CmsContentMigrations.ColumnContentTypeName, type => type
             .WithDisplayName("Spalte")
             .Draftable()
@@ -24,11 +26,23 @@ public sealed class CmsColumnMigrations(IContentDefinitionManager contentDefinit
                 .WithSettings(new FlowPartSettings
                 {
                     ContainedContentTypes = CmsContentMigrations.WidgetContentTypeNames,
-                })));
+                }))
+            .WithPart(nameof(HomeCloudColumnPart), part => part.WithPosition("2")));
 
         await EnsurePageAllowsColumnsAsync();
-        return 1;
+        return 2;
     }
+
+    public async Task<int> UpdateFrom1Async()
+    {
+        await EnsureColumnPartAsync();
+        await contentDefinitionManager.AlterTypeDefinitionAsync(CmsContentMigrations.ColumnContentTypeName, type => type
+            .WithPart(nameof(HomeCloudColumnPart), part => part.WithPosition("2")));
+        return 2;
+    }
+
+    private async Task EnsureColumnPartAsync() =>
+        await contentDefinitionManager.AlterPartDefinitionAsync(nameof(HomeCloudColumnPart), part => part.Attachable());
 
     private async Task EnsurePageAllowsColumnsAsync()
     {

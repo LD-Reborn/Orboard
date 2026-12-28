@@ -318,6 +318,18 @@ header :is(button, .button, select) {
   min-width: 0;
 }
 
+/* Unsichtbare Spalten behalten Grid-Platz und Höhe, aber keine sichtbare Hülle.
+   Die enthaltenen Widgets bleiben sichtbar und bedienbar. */
+.column-widget.is-hidden {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.column-widget.is-hidden > .widget-bar {
+  display: none;
+}
+
 .column-content {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -560,7 +572,7 @@ header :is(button, .button, select) {
 /* Der Himmel füllt das ganze Widget. Von vorn nach hinten: Niederschlag oder
    Nebel, Blitz, Wolken, Sonne oder Sterne, Hügel, Himmelsfarbe. Die Farben sind
    so dunkel, dass der Text überall lesbar bleibt. */
-.widget:has(.weather.day, .weather.night, .weather.dawn, .weather.dusk) {
+.widget:not(.column-widget):has(.weather.day, .weather.night, .weather.dawn, .weather.dusk) {
   --muted: #e6eef9;
   --cloud-size: 15rem;
   --bolt-size: calc(var(--cloud-size) / 10);
@@ -577,67 +589,67 @@ header :is(button, .button, select) {
 
 /* Neben dem Text ist auf dem Handy nur Platz für kleine Wolken. */
 @media (max-width: 30rem) {
-  .widget:has(.weather.day, .weather.night, .weather.dawn, .weather.dusk) {
+  .widget:not(.column-widget):has(.weather.day, .weather.night, .weather.dawn, .weather.dusk) {
     --cloud-size: 9.5rem;
   }
 }
 
-.widget:has(.weather.day) {
+.widget:not(.column-widget):has(.weather.day) {
   --sky: #225587, #306292;
   --light: var(--weather-sun);
 }
 
-.widget:has(.weather.dawn) {
+.widget:not(.column-widget):has(.weather.dawn) {
   --sky: #3a3f70, #8f5566;
   --light: var(--weather-sun);
 }
 
-.widget:has(.weather.dusk) {
+.widget:not(.column-widget):has(.weather.dusk) {
   --sky: #2c2f5c, #94523f;
   --light: var(--weather-sun);
 }
 
-.widget:has(.weather.night) {
+.widget:not(.column-widget):has(.weather.night) {
   --sky: #0b1630, #24406b;
   --light: var(--weather-stars);
   background-size: auto, var(--bolt-size), var(--cloud-size), auto, 100% 5.5rem, auto;
 }
 
-.widget:has(.weather:is(.is-cloud-sun, .is-cloud-moon, .is-cloud, .is-rain, .is-snow, .is-thunder)) {
+.widget:not(.column-widget):has(.weather:is(.is-cloud-sun, .is-cloud-moon, .is-cloud, .is-rain, .is-snow, .is-thunder)) {
   --clouds: var(--weather-clouds);
 }
 
 /* Geschlossene Wolkendecke: grauer Himmel ohne Sonne und Sterne */
-.widget:has(.weather:is(.is-cloud, .is-rain, .is-snow, .is-thunder, .is-fog)) {
+.widget:not(.column-widget):has(.weather:is(.is-cloud, .is-rain, .is-snow, .is-thunder, .is-fog)) {
   --light: none;
 }
 
-.widget:has(.day:is(.is-cloud, .is-rain, .is-snow, .is-thunder, .is-fog)) {
+.widget:not(.column-widget):has(.day:is(.is-cloud, .is-rain, .is-snow, .is-thunder, .is-fog)) {
   --sky: #3a4a5e, #4c5e73;
 }
 
-.widget:has(:is(.dawn, .dusk):is(.is-cloud, .is-rain, .is-snow, .is-thunder, .is-fog)) {
+.widget:not(.column-widget):has(:is(.dawn, .dusk):is(.is-cloud, .is-rain, .is-snow, .is-thunder, .is-fog)) {
   --sky: #3a4055, #6a5a66;
 }
 
-.widget:has(.night:is(.is-cloud, .is-rain, .is-snow, .is-thunder, .is-fog)) {
+.widget:not(.column-widget):has(.night:is(.is-cloud, .is-rain, .is-snow, .is-thunder, .is-fog)) {
   --sky: #161f30, #2f3d52;
 }
 
-.widget:has(.weather:is(.is-rain, .is-thunder)) {
+.widget:not(.column-widget):has(.weather:is(.is-rain, .is-thunder)) {
   --fall: var(--weather-rain);
 }
 
-.widget:has(.weather:is(.is-thunder)) {
+.widget:not(.column-widget):has(.weather:is(.is-thunder)) {
   --bolt: var(--weather-bolt);
 }
 
-.widget:has(.weather:is(.is-snow)) {
+.widget:not(.column-widget):has(.weather:is(.is-snow)) {
   --fall: var(--weather-snow);
   --hills: var(--weather-hills-snow);
 }
 
-.widget:has(.weather:is(.is-fog)) {
+.widget:not(.column-widget):has(.weather:is(.is-fog)) {
   --fall: var(--weather-fog);
 }
 
@@ -855,7 +867,7 @@ header :is(button, .button, select) {
 /* Post-it: gezeichneter Zettel über das ganze Widget. Die Ecken der Zeichnung
    (Klebestreifen, Eselsohr) behalten ihre Größe, nur die Kanten dehnen sich.
    Die Farben gelten auch für alles, was im Zettel steht. */
-.widget:has(.postit) {
+.widget:not(.column-widget):has(.postit) {
   --text: #2b2208;
   --muted: #56430f;
   --error: #8a1414;
@@ -873,7 +885,7 @@ header :is(button, .button, select) {
   scrollbar-color: #8a6a1e transparent;
 }
 
-.widget:has(.postit) h2 {
+.widget:not(.column-widget):has(.postit) h2 {
   margin: 0 0 0.25rem 1rem;
   color: var(--text);
   font-family: Kalam, cursive;
@@ -911,7 +923,7 @@ header :is(button, .button, select) {
 }
 
 /* Notizliste: Titel und Knopf bleiben stehen, nur die Liste scrollt. */
-.widget:has(.note-list) {
+.widget:not(.column-widget):has(.note-list) {
   display: flex;
   flex-direction: column;
 }
@@ -1064,7 +1076,7 @@ mark {
 
 /* Kalender: Monat und Terminliste nebeneinander, wenn das Widget breit genug
    ist. Maßgeblich ist seine eigene Breite, nicht die des Fensters. */
-.widget:has(.calendar, .event-form) {
+.widget:not(.column-widget):has(.calendar, .event-form) {
   container-type: inline-size;
 }
 
@@ -1938,4 +1950,50 @@ button.wol-icon-button {
   min-height: 2.25rem;
   padding: 0.3rem 0.55rem;
   border-radius: 0.6rem;
+}
+
+.grafana-widget {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.grafana-widget iframe {
+  width: 100%;
+  min-height: 28rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--raised);
+}
+
+.strata-widget {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.strata-state {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.strata-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.strata-metrics > div {
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--raised);
+}
+
+.strata-metrics dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.strata-metrics dd {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
 }

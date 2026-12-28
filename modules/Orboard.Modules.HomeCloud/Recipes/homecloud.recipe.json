@@ -22,6 +22,7 @@
         "OrchardCore.ContentPreview",
         "OrchardCore.Autoroute",
         "OrchardCore.Title",
+        "OrchardCore.Markdown",
         "OrchardCore.HomeRoute",
         "OrchardCore.Localization",
         "OrchardCore.Features",

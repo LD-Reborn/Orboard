@@ -16,9 +16,11 @@
     <form method="post" action="@Model.Path/links/@link.Id">
       @Html.AntiForgeryToken()
       <input type="hidden" name="_method" value="PUT">
+      <input type="hidden" name="linkType" value="@link.LinkType">
+      <input type="hidden" name="contentItemId" value="@link.ContentItemId">
       <input name="name" value="@link.Name" required>
       <input name="icon" value="@link.Icon" placeholder="Symbol">
-      <input name="url" value="@link.Url" type="url" required>
+      <input name="url" value="@link.Url" type="url" required="@(link.LinkType != "internal" ? "required" : null)">
       <label><input type="checkbox" name="checkStatus" value="true" checked="@link.CheckStatus"> Status</label>
       <button type="submit">Speichern</button>
     </form>
@@ -43,11 +45,15 @@ else
           symbol = runes.MoveNext() ? runes.Current.ToString().ToUpperInvariant() : "?";
         }
         var imageUrl = LinkIcon.IsValidImage(link.Icon) ? LinkIcon.ImageUrl(link.Icon) : "";
-        var faviconUrl = LinkIcon.FaviconUrl(link.Url);
+        var faviconUrl = string.Equals(link.LinkType, "internal", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : LinkIcon.FaviconUrl(link.Url);
+        var targetUrl = link.ResolvedUrl ?? link.Url;
         var packKey = LinkIcon.PackKey(link.Icon);
         var tablerKey = LinkIcon.TablerKey(link.Icon);
         var fontAwesomeClass = LinkIcon.FontAwesomeCssClass(link.Icon);
-        <a class="tile" href="@link.Url" target="_blank" rel="noopener noreferrer">
+        <a class="tile" href="@(string.IsNullOrWhiteSpace(targetUrl) ? "#" : targetUrl)" target="_blank" rel="noopener noreferrer"
+           data-link-type="@link.LinkType">
           <span class="icon" aria-hidden="true">
             @if (!string.IsNullOrWhiteSpace(imageUrl))
             {
@@ -75,7 +81,11 @@ else
             }
           </span>
           <span>@link.Name</span>
-          @if (link.CheckStatus)
+          @if (!string.IsNullOrWhiteSpace(link.TargetTitle))
+          {
+            <span class="hint">@link.TargetTitle</span>
+          }
+          @if (link.CheckStatus && !string.Equals(link.LinkType, "internal", StringComparison.OrdinalIgnoreCase))
           {
             <span class="status" data-link-status-url="@Model.Path/links/@link.Id/status"></span>
           }

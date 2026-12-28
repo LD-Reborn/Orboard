@@ -11,6 +11,8 @@ public sealed class DashboardService(HomeCloudStore store)
         new() { Type = "links", Title = "Links", W = 6, H = 4 },
         new() { Type = "postit", Title = "Postit", W = 6, H = 4, Config = "{\"folder\":\"Allgemein\"}" },
         new() { Type = "notes", Title = "Notizen", W = 6, H = 4, Config = "{\"folder\":\"Allgemein\"}" },
+        new() { Type = "strata", Title = "Strata", W = 6, H = 3, CreateByDefault = false },
+        new() { Type = "grafana", Title = "Grafana", W = 6, H = 6, CreateByDefault = false },
         new() { Type = "system", Title = "System", W = 6, H = 3 },
         new() { Type = "weather", Title = "Wetter", W = 6, H = 5, Config = "{\"latitude\":52.52,\"longitude\":13.405,\"location\":\"Berlin\"}" },
         new() { Type = "wol", Title = "Wake on LAN", W = 6, H = 4 },
@@ -26,6 +28,10 @@ public sealed class DashboardService(HomeCloudStore store)
 
         foreach (var definition in Definitions)
         {
+            if (!definition.CreateByDefault)
+            {
+                continue;
+            }
             if (knownTypes.Contains(definition.Type))
             {
                 continue;

@@ -25,6 +25,15 @@
   flex-basis: 14rem;
 }
 
+.link-manager .link-type-field {
+  flex: 0 0 9rem;
+}
+
+.link-manager .link-external-target,
+.link-manager .link-internal-target {
+  display: contents;
+}
+
 .link-manager .link-icon-field {
   flex: 0 0 4rem;
   max-width: none;

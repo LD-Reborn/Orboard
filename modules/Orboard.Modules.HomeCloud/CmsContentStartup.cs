@@ -17,16 +17,23 @@ namespace Orboard.Modules.HomeCloud;
     "OrchardCore.Flows",
     "OrchardCore.Autoroute",
     "OrchardCore.Title",
+    "OrchardCore.Markdown",
     "OrchardCore.HomeRoute")]
 public sealed class CmsContentStartup : StartupBase
 {
     public override void ConfigureServices(IServiceCollection services)
     {
         services.AddDataMigration<CmsContentMigrations>();
+        services.AddDataMigration<CmsNoteContentMigrations>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IModularTenantEvents, CmsMigrationRunner>());
         services.AddContentPart<HomeCloudPagePart>()
             .UseDisplayDriver<HomeCloudPagePartDisplayDriver>();
         services.AddContentPart<HomeCloudWidgetPart>()
             .UseDisplayDriver<HomeCloudWidgetPartDisplayDriver>();
+        services.AddContentPart<HomeCloudColumnPart>()
+            .UseDisplayDriver<HomeCloudColumnPartDisplayDriver>();
+        services.AddContentPart<HomeCloudNoteFolderPart>()
+            .AddHandler<HomeCloudNoteFolderPartHandler>()
+            .UseDisplayDriver<HomeCloudNoteFolderPartDisplayDriver>();
     }
 }

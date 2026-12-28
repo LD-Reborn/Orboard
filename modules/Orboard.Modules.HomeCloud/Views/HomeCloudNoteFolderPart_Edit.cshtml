@@ -1,0 +1,33 @@
+@model Orboard.Modules.HomeCloud.Models.HomeCloudNoteFolderEditViewModel
+<hr />
+<h3>KnowledgebaseMCP</h3>
+@if (!string.IsNullOrWhiteSpace(Model.KnowledgeBaseSyncError))
+{
+  <p class="error" role="alert">@Model.KnowledgeBaseSyncError. Der Vorgang wurde im KB-Sync-Outbox gespeichert; ein erneutes Publishen startet ihn erneut.</p>
+}
+@if (Model.KnowledgeBasePendingOperations > 0)
+{
+  <p class="hint">Ein KB-Sync-Vorgang ist noch ausstehend.</p>
+}
+@if (!Model.CanManageKnowledgeBase)
+{
+  <p class="text-muted">Für diese Verbindung wird die Berechtigung ManageKnowledgeBase und EditContent benötigt.</p>
+}
+else
+{
+  <p class="text-muted">Jeder Ordner kann eine eigene MCP-Konfiguration und Synchronisation verwenden. Tokens werden nicht im ContentItem gespeichert. Hosts und Environment-Namen müssen serverseitig freigegeben sein.</p>
+  <div class="form-group">
+    <label asp-for="KnowledgeBaseUrl">MCP-URL (HTTPS)</label>
+    <input asp-for="KnowledgeBaseUrl" class="form-control" type="url" placeholder="https://kb.example.invalid/mcp">
+  </div>
+  <div class="form-group">
+    <label asp-for="KnowledgeBaseName">KB-Name (optional, entspricht kb=)</label>
+    <input asp-for="KnowledgeBaseName" class="form-control" maxlength="100" placeholder="default">
+  </div>
+  <div class="form-group">
+    <label asp-for="KnowledgeBaseTokenEnv">Freigegebene Token-Umgebungsvariable (optional)</label>
+    <input asp-for="KnowledgeBaseTokenEnv" class="form-control" maxlength="200" placeholder="OCKB_FOLDER_TOKEN">
+    <small class="text-muted">Nur ein in KnowledgeBase:AllowedTokenEnvironments eingetragener Variablenname ist erlaubt.</small>
+  </div>
+  <label class="check"><input asp-for="KnowledgeBaseSync" type="checkbox" value="true"> Notizen nach dem Publish mit dieser KB synchronisieren</label>
+}

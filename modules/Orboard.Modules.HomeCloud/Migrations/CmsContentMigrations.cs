@@ -40,6 +40,8 @@ public sealed class CmsContentMigrations(
         ("HomeCloudWolWidget", "Wake on LAN"),
         ("HomeCloudCalendarWidget", "Kalender"),
         ("HomeCloudFilesWidget", "Dateien"),
+        ("HomeCloudStrataWidget", "Strata"),
+        ("HomeCloudGrafanaWidget", "Grafana"),
     ];
 
     public static readonly string[] WidgetContentTypeNames = WidgetTypeDefinitions.Select(item => item.Type).ToArray();
@@ -55,6 +57,8 @@ public sealed class CmsContentMigrations(
         "wol" => "HomeCloudWolWidget",
         "calendar" => "HomeCloudCalendarWidget",
         "files" => "HomeCloudFilesWidget",
+        "strata" => "HomeCloudStrataWidget",
+        "grafana" => "HomeCloudGrafanaWidget",
         _ => "HomeCloudWidget",
     };
 
@@ -68,6 +72,8 @@ public sealed class CmsContentMigrations(
         "HomeCloudWolWidget" => "wol",
         "HomeCloudCalendarWidget" => "calendar",
         "HomeCloudFilesWidget" => "files",
+        "HomeCloudStrataWidget" => "strata",
+        "HomeCloudGrafanaWidget" => "grafana",
         _ => "links",
     };
 

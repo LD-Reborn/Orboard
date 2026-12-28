@@ -24,7 +24,9 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
     HomeCloudStore store,
     IHttpContextAccessor httpContextAccessor,
     IAntiforgery antiforgery,
-    IWakeOnLanService wakeOnLan) : ContentPartDisplayDriver<HomeCloudWidgetPart>
+    IWakeOnLanService wakeOnLan,
+    InternalLinkService internalLinks,
+    NoteContentService noteContent) : ContentPartDisplayDriver<HomeCloudWidgetPart>
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -57,7 +59,8 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
         instance.Config = part.Config;
 
         var widget = await renderer.RenderAsync(instance, user,
-            edit: instance.Type is "notes" or "postit", httpContext.RequestAborted);
+            edit: instance.Type is "notes" or "postit", httpContext.RequestAborted, isCms: true);
+        widget.CmsContentItemId = part.ContentItem.ContentItemId;
         if (part.ContentItem.TryGet<TitlePart>(out var titlePart) && !string.IsNullOrWhiteSpace(titlePart.Title))
         {
             widget.Title = titlePart.Title;
@@ -77,13 +80,72 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
         }).Location("Detail", "Content");
     }
 
-    public override IDisplayResult Edit(HomeCloudWidgetPart part, BuildPartEditorContext context)
+    public override async Task<IDisplayResult> EditAsync(
+        HomeCloudWidgetPart part, BuildPartEditorContext context)
     {
         var legacyType = CmsContentMigrations.LegacyTypeFor(part.ContentItem.ContentType);
         var httpContext = httpContextAccessor.HttpContext;
         var antiForgeryToken = httpContext is null
             ? ""
             : antiforgery.GetAndStoreTokens(httpContext).RequestToken ?? "";
+        var configuredFolder = NoteWidgetSettings.ReadFolder(part.Config);
+        var configuredContentItemId = NoteWidgetSettings.ReadContentItemId(part.Config);
+        var hasConfiguredContentItemBinding = NoteWidgetSettings.HasContentItemId(part.Config);
+        List<NoteFolderChoice> folderChoices = [];
+        var folderSelection = NoteContentService.LegacyFolderPrefix + configuredFolder;
+        string? folderBindingError = null;
+
+        if ((legacyType == "notes" || legacyType == "postit") && httpContext is not null)
+        {
+            var user = HomeCloudUser.Current(httpContext.User);
+            folderChoices.AddRange(await noteContent.ListFoldersAsync(user.Id, httpContext.RequestAborted));
+            var logicalFolders = await NoteFolderService.ListAsync(store, user.Id, httpContext.RequestAborted);
+            folderChoices.AddRange(logicalFolders.Select(folder =>
+                new NoteFolderChoice(NoteContentService.LegacyFolderPrefix + folder.Name, folder.Name, IsLegacy: true)));
+            var logicalNoteFolders = (await store.ListAsync<Note>(user.Id, HomeCloudKinds.Note,
+                    httpContext.RequestAborted))
+                .Select(note => note.Folder)
+                .Where(folder => !string.IsNullOrWhiteSpace(folder))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            folderChoices.AddRange(logicalNoteFolders.Select(folder =>
+                new NoteFolderChoice(NoteContentService.LegacyFolderPrefix + folder, folder, IsLegacy: true)));
+
+            if (hasConfiguredContentItemBinding && configuredContentItemId is null)
+            {
+                folderSelection = NoteContentService.InvalidFolderSelection;
+                folderChoices.Add(new NoteFolderChoice(NoteContentService.InvalidFolderSelection,
+                    "Ungültige CMS-Ordnerbindung", IsLegacy: false));
+                folderBindingError = "Die gespeicherte CMS-Ordnerbindung ist ungültig. Bitte einen Ordner ausdrücklich auswählen.";
+            }
+            else if (configuredContentItemId is not null)
+            {
+                if (folderChoices.Any(choice => choice.Value == configuredContentItemId))
+                {
+                    folderSelection = configuredContentItemId;
+                }
+                else
+                {
+                    // Ungültige Bindungen sichtbar und unverändert halten. Ein
+                    // unabhängiges Speichern darf die CMS-ID nicht still entfernen.
+                    folderSelection = configuredContentItemId;
+                    folderChoices.Add(new NoteFolderChoice(configuredContentItemId,
+                        $"{configuredFolder} (Orchard-Ordner nicht verfügbar)", IsLegacy: false));
+                    folderBindingError = "Der konfigurierte Orchard-Ordner ist nicht verfügbar oder die Berechtigung fehlt. Bitte einen anderen Ordner ausdrücklich wählen.";
+                }
+            }
+            else if (!folderChoices.Any(choice => choice.Value == folderSelection))
+            {
+                // Auch ein nicht mehr vorhandener logischer Ordner bleibt auswählbar,
+                // damit ein Speichern seine YesSql-Daten nicht verwirft.
+                folderChoices.Add(new NoteFolderChoice(folderSelection, configuredFolder, IsLegacy: true));
+            }
+            folderChoices = folderChoices
+                .GroupBy(choice => choice.Value, StringComparer.Ordinal)
+                .Select(group => group.First())
+                .OrderBy(choice => choice.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         return Initialize<HomeCloudWidgetEditViewModel>("HomeCloudWidgetPart_Edit", model =>
         {
             model.ContentItemId = part.ContentItem.ContentItemId;
@@ -118,9 +180,19 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
                 model.School = settings.School;
                 model.States = CalendarWidgetService.States();
             }
+            else if (legacyType == "grafana")
+            {
+                model.GrafanaUrl = GrafanaWidgetSettings.ReadUrl(part.Config);
+            }
             else if (legacyType is "notes" or "postit")
             {
-                model.Folder = NoteWidgetSettings.ReadFolder(part.Config);
+                model.Folder = configuredFolder;
+                if (legacyType == "notes" || legacyType == "postit")
+                {
+                    model.FolderSelection = folderSelection;
+                    model.FolderChoices = folderChoices;
+                    model.FolderBindingError = folderBindingError;
+                }
             }
         });
     }
@@ -148,7 +220,7 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
             linkInputs = await ReadLinksAsync(part, model.LinksJson, httpContext, context);
             if (linkInputs is null)
             {
-                return Edit(part, context);
+                return await EditAsync(part, context);
             }
         }
 
@@ -159,14 +231,14 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
                 model.Longitude is not { } longitude || !IsCoordinate(longitude, -180, 180))
             {
                 context.Updater.ModelState.AddModelError(string.Empty, "Breiten- und Längengrad müssen gültige Koordinaten sein.");
-                return Edit(part, context);
+                return await EditAsync(part, context);
             }
 
             var location = model.Location?.Trim() ?? "";
             if (location.Length > 200)
             {
                 context.Updater.ModelState.AddModelError(nameof(model.Location), "Der Ortsname darf höchstens 200 Zeichen lang sein.");
-                return Edit(part, context);
+                return await EditAsync(part, context);
             }
 
             config = JsonSerializer.Serialize(new WeatherConfig
@@ -185,24 +257,139 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
                 school = model.School,
             }, JsonOptions);
         }
-        else if (legacyType is "notes" or "postit")
+        else if (legacyType == "grafana")
         {
-            string folder;
             try
             {
-                folder = NoteWidgetSettings.NormalizeFolder(model.Folder);
+                config = JsonSerializer.Serialize(new
+                {
+                    url = GrafanaWidgetSettings.NormalizeUrl(model.GrafanaUrl),
+                }, JsonOptions);
             }
             catch (ArgumentException exception)
             {
-                context.Updater.ModelState.AddModelError(nameof(model.Folder), exception.Message);
-                return Edit(part, context);
+                context.Updater.ModelState.AddModelError(nameof(model.GrafanaUrl), exception.Message);
+                return await EditAsync(part, context);
             }
-            config = NoteWidgetSettings.FolderConfig(folder);
-            if (httpContext is not null && !isPreview)
+        }
+        else if (legacyType == "notes" || legacyType == "postit")
+        {
+            string folder;
+            string? contentItemId = null;
+            var selection = model.FolderSelection?.Trim() ?? "";
+            var configuredContentItemId = NoteWidgetSettings.ReadContentItemId(part.Config);
+            var hasConfiguredContentItemBinding = NoteWidgetSettings.HasContentItemId(part.Config);
+            var legacyFolder = NoteWidgetSettings.ReadLegacyFolder(part.Config);
+            if (!hasConfiguredContentItemBinding && selection != NoteContentService.InvalidFolderSelection)
             {
-                var user = HomeCloudUser.Current(httpContext.User);
-                await NoteFolderService.EnsureAsync(store, user.Id, user.Name, folder,
-                    httpContext.RequestAborted);
+                legacyFolder ??= NoteWidgetSettings.ReadFolder(part.Config);
+            }
+            var errorField = selection == NoteContentService.NewFolderSelection
+                ? nameof(model.NewFolderName)
+                : nameof(model.FolderSelection);
+            try
+            {
+                if (selection == NoteContentService.InvalidFolderSelection)
+                {
+                    throw new ArgumentException(
+                        "Die gespeicherte CMS-Ordnerbindung ist ungültig. Bitte einen Ordner ausdrücklich auswählen.",
+                        nameof(model.FolderSelection));
+                }
+                if (selection == NoteContentService.NewFolderSelection)
+                {
+                    if (string.IsNullOrWhiteSpace(model.NewFolderName))
+                    {
+                        throw new ArgumentException("Bitte einen Namen für den neuen Ordner eingeben.",
+                            nameof(model.NewFolderName));
+                    }
+                    folder = NoteWidgetSettings.NormalizeFolder(model.NewFolderName);
+                    if (httpContext is not null && !isPreview)
+                    {
+                        var user = HomeCloudUser.Current(httpContext.User);
+                        var created = await noteContent.CreateFolderAsync(folder, user.Id,
+                            httpContext.RequestAborted);
+                        folder = created.Name;
+                        contentItemId = created.Value;
+                    }
+                }
+                else if (selection.StartsWith(NoteContentService.LegacyFolderPrefix, StringComparison.Ordinal))
+                {
+                    folder = NoteWidgetSettings.NormalizeFolder(
+                        selection[NoteContentService.LegacyFolderPrefix.Length..]);
+                    if (httpContext is not null && !isPreview)
+                    {
+                        var user = HomeCloudUser.Current(httpContext.User);
+                        await NoteFolderService.EnsureAsync(store, user.Id, user.Name, folder,
+                            httpContext.RequestAborted);
+                    }
+                }
+                else if (selection.Length > 0)
+                {
+                    if (httpContext is null)
+                    {
+                        // Preview ohne HTTP-Kontext: die Auswahl nicht verwerfen.
+                        folder = selection == configuredContentItemId
+                            ? NoteWidgetSettings.ReadFolder(part.Config)
+                            : model.Folder;
+                        contentItemId = selection;
+                    }
+                    else
+                    {
+                        var user = HomeCloudUser.Current(httpContext.User);
+                        var selected = await noteContent.GetOwnedFolderAsync(selection, user.Id,
+                            httpContext.RequestAborted);
+                        if (selected is null)
+                        {
+                            // Die gespeicherte ungültige ID bleibt in part.Config;
+                            // der Editor zeigt sie mit Fehler statt sie still zu ersetzen.
+                            throw new ArgumentException(
+                                "Der ausgewählte Notizen-Ordner ist nicht verfügbar oder die Berechtigung fehlt.",
+                                nameof(model.FolderSelection));
+                        }
+                        folder = NoteContentService.GetFolderName(selected);
+                        contentItemId = selected.ContentItemId;
+                    }
+                }
+                else if (configuredContentItemId is not null)
+                {
+                    // Ältere Formulare ohne FolderSelection dürfen die CMS-Bindung nicht verlieren.
+                    if (httpContext is null)
+                    {
+                        folder = NoteWidgetSettings.ReadFolder(part.Config);
+                        contentItemId = configuredContentItemId;
+                    }
+                    else
+                    {
+                        var user = HomeCloudUser.Current(httpContext.User);
+                        var selected = await noteContent.GetOwnedFolderAsync(configuredContentItemId, user.Id,
+                            httpContext.RequestAborted);
+                        if (selected is null)
+                        {
+                            throw new ArgumentException(
+                                "Der gespeicherte Notizen-Ordner ist nicht verfügbar oder die Berechtigung fehlt.",
+                                nameof(model.FolderSelection));
+                        }
+                        folder = NoteContentService.GetFolderName(selected);
+                        contentItemId = selected.ContentItemId;
+                    }
+                }
+                else
+                {
+                    // Fallback für ältere Formulare ohne FolderSelection und ohne CMS-Bindung.
+                    folder = NoteWidgetSettings.NormalizeFolder(model.Folder);
+                    if (httpContext is not null && !isPreview)
+                    {
+                        var user = HomeCloudUser.Current(httpContext.User);
+                        await NoteFolderService.EnsureAsync(store, user.Id, user.Name, folder,
+                            httpContext.RequestAborted);
+                    }
+                }
+                config = NoteWidgetSettings.FolderConfig(folder, contentItemId, legacyFolder);
+            }
+            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+            {
+                context.Updater.ModelState.AddModelError(errorField, exception.Message);
+                return await EditAsync(part, context);
             }
         }
         else
@@ -213,7 +400,7 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
         if (model.Height < 1)
         {
             context.Updater.ModelState.AddModelError(nameof(model.Height), "Die Höhe muss mindestens 1 sein.");
-            return Edit(part, context);
+            return await EditAsync(part, context);
         }
 
         part.Config = config;
@@ -261,7 +448,7 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
         {
             if (!await SynchronizeWolDevicesAsync(part, model.WolDevicesJson, httpContext, context))
             {
-                return Edit(part, context);
+                return await EditAsync(part, context);
             }
         }
 
@@ -269,11 +456,11 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
         {
             if (!await SynchronizeLinksAsync(part, linkInputs, httpContext, context))
             {
-                return Edit(part, context);
+                return await EditAsync(part, context);
             }
         }
 
-        return Edit(part, context);
+        return await EditAsync(part, context);
     }
 
     private async Task<bool> SynchronizeWolDevicesAsync(
@@ -409,6 +596,21 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
                 return null;
             }
 
+            if (string.Equals(input.LinkType, "internal", StringComparison.OrdinalIgnoreCase))
+            {
+                var target = await internalLinks.ResolveAsync(input.ContentItemId, httpContext.RequestAborted);
+                if (target is null)
+                {
+                    context.Updater.ModelState.AddModelError(
+                        nameof(HomeCloudWidgetEditViewModel.LinksJson),
+                        "Die ausgewählte interne Seite ist nicht verfügbar.");
+                    return null;
+                }
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    name = string.IsNullOrWhiteSpace(target.Title) ? "Interner Link" : target.Title;
+                }
+            }
             input.Name = name;
             input.Url = url;
             input.Icon = icon;
@@ -423,26 +625,51 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
         url = input?.Url?.Trim() ?? "";
         icon = input?.Icon?.Trim() ?? "";
         error = null;
+        if (input is null)
+        {
+            error = "Ungültige Linkdaten.";
+            return false;
+        }
 
-        if (name.Length == 0)
+        var type = string.Equals(input.LinkType, "internal", StringComparison.OrdinalIgnoreCase)
+            ? "internal"
+            : "external";
+        input.LinkType = type;
+        input.ContentItemId = input.ContentItemId?.Trim();
+        if (type == "internal")
+        {
+            if (string.IsNullOrWhiteSpace(input.ContentItemId))
+            {
+                error = "Bitte eine interne Seite auswählen.";
+                return false;
+            }
+            url = "";
+            input.CheckStatus = false;
+        }
+        else
+        {
+            input.ContentItemId = null;
+            if (url.Length == 0)
+            {
+                error = "Bitte eine Adresse angeben.";
+                return false;
+            }
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+                string.IsNullOrWhiteSpace(uri.Host))
+            {
+                error = "Die Adresse muss mit http:// oder https:// beginnen.";
+                return false;
+            }
+        }
+
+        if (name.Length == 0 && type == "external")
         {
             name = url;
         }
-        if (name.Length == 0)
+        if (name.Length == 0 && type == "external")
         {
             error = "Bitte einen Namen oder eine Adresse angeben.";
-            return false;
-        }
-        if (url.Length == 0)
-        {
-            error = "Bitte eine Adresse angeben.";
-            return false;
-        }
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
-            string.IsNullOrWhiteSpace(uri.Host))
-        {
-            error = "Die Adresse muss mit http:// oder https:// beginnen.";
             return false;
         }
         if (LinkIcon.IsImage(icon) && !LinkIcon.IsValidImage(icon))
@@ -502,6 +729,8 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
                 }
                 link.Name = input.Name;
                 link.Url = input.Url;
+                link.LinkType = input.LinkType;
+                link.ContentItemId = input.ContentItemId;
                 link.Icon = input.Icon;
                 link.CheckStatus = input.CheckStatus;
                 link.Sort = index;
@@ -515,6 +744,8 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
                     InstanceId = part.LegacyWidgetId,
                     Name = input.Name,
                     Url = input.Url,
+                    LinkType = input.LinkType,
+                    ContentItemId = input.ContentItemId,
                     Icon = input.Icon,
                     CheckStatus = input.CheckStatus,
                     Sort = index,

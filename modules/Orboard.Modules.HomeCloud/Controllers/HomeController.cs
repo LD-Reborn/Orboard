@@ -19,7 +19,11 @@ namespace Orboard.Modules.HomeCloud.Controllers;
 [AutoValidateAntiforgeryToken]
 public sealed class HomeController(HomeCloudStore store, DashboardService dashboard, IAntiforgery antiforgery,
     MarkdownService markdown, IHttpClientFactory httpClientFactory,
-    IAuthenticationSchemeProvider authenticationSchemes, WidgetRenderer widgetRenderer, IFileService files) : Controller
+    IAuthenticationSchemeProvider authenticationSchemes, WidgetRenderer widgetRenderer, IFileService files,
+    InternalLinkService internalLinks, NoteContentService noteContent,
+    KnowledgeBaseSyncOutboxService outbox,
+    IAuthorizationService authorizationService,
+    PostitContentService postitContent) : Controller
 {
     private const int MaxLayoutBytes = 1024 * 1024;
     private const int MaxLayoutRow = 1000;
@@ -181,8 +185,22 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
-        var note = instance is null ? null : await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
-        if (instance is null || (note is null && !(instance.Type == "postit" && noteId == 0)))
+        if (instance is null)
+        {
+            return NotFound();
+        }
+        var cmsFolderId = await GetCmsNoteFolderIdAsync(instance, user, cancellationToken);
+        if (cmsFolderId is not null)
+        {
+            if (instance.Type == "postit" && instance.Id > 0 && !string.IsNullOrWhiteSpace(cmsFolderId))
+            {
+                var model = await GetCmsPostitEditorModelAsync(instance, user, edit: false, cancellationToken);
+                return model is null ? CmsNoteFolderConflict() : PartialView("Widgets/Widget", model);
+            }
+            return CmsNoteFolderRedirect(cmsFolderId);
+        }
+        var note = await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
+        if (note is null && !(instance.Type == "postit" && noteId == 0))
         {
             return NotFound();
         }
@@ -199,6 +217,11 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         {
             return NotFound();
         }
+        var cmsFolderId = await GetCmsNoteFolderIdAsync(instance, user, cancellationToken);
+        if (cmsFolderId is not null)
+        {
+            return CmsNoteFolderRedirect(cmsFolderId);
+        }
         return PartialView("Widgets/NoteForm", await NoteViewModelAsync(instance,
             new Note { Folder = NoteWidgetSettings.ReadFolder(instance.Config) }, user, edit: true, cancellationToken));
     }
@@ -209,8 +232,22 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
-        var note = instance is null ? null : await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
-        if (instance is null || (note is null && !(instance.Type == "postit" && noteId == 0)))
+        if (instance is null)
+        {
+            return NotFound();
+        }
+        var cmsFolderId = await GetCmsNoteFolderIdAsync(instance, user, cancellationToken);
+        if (cmsFolderId is not null)
+        {
+            if (instance.Type == "postit" && instance.Id > 0 && !string.IsNullOrWhiteSpace(cmsFolderId))
+            {
+                var model = await GetCmsPostitEditorModelAsync(instance, user, edit: true, cancellationToken);
+                return model is null ? CmsNoteFolderConflict() : PartialView("Widgets/NoteForm", model);
+            }
+            return CmsNoteFolderRedirect(cmsFolderId);
+        }
+        var note = await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
+        if (note is null && !(instance.Type == "postit" && noteId == 0))
         {
             return NotFound();
         }
@@ -227,6 +264,15 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         if (instance is null)
         {
             return NotFound();
+        }
+        var cmsFolderId = await GetCmsNoteFolderIdAsync(instance, user, cancellationToken);
+        if (cmsFolderId is not null)
+        {
+            if (instance.Type == "postit" && instance.Id > 0 && !string.IsNullOrWhiteSpace(cmsFolderId))
+            {
+                return await SaveCmsPostitAsync(instance, input, user, cancellationToken);
+            }
+            return CmsNoteFolderConflict();
         }
         input.Title = input.Title?.Trim() ?? "";
         input.Body = input.Body?.Replace("\r\n", "\n") ?? "";
@@ -261,8 +307,21 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
-        var note = instance is null ? null : await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
-        if (instance is null || note is null)
+        if (instance is null)
+        {
+            return NotFound();
+        }
+        var cmsFolderId = await GetCmsNoteFolderIdAsync(instance, user, cancellationToken);
+        if (cmsFolderId is not null)
+        {
+            if (instance.Type == "postit" && instance.Id > 0 && !string.IsNullOrWhiteSpace(cmsFolderId))
+            {
+                return await SaveCmsPostitAsync(instance, input, user, cancellationToken);
+            }
+            return CmsNoteFolderConflict();
+        }
+        var note = await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
+        if (note is null)
         {
             return NotFound();
         }
@@ -299,8 +358,16 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
-        var note = instance is null ? null : await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
-        if (note is null || instance is null || instance.Type != "notes")
+        if (instance is null || instance.Type != "notes")
+        {
+            return NotFound();
+        }
+        if (await GetCmsNoteFolderIdAsync(instance, user, cancellationToken) is not null)
+        {
+            return CmsNoteFolderConflict();
+        }
+        var note = await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
+        if (note is null)
         {
             return NotFound();
         }
@@ -317,8 +384,16 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
-        var note = instance is null ? null : await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
-        if (instance is null || note is null)
+        if (instance is null)
+        {
+            return NotFound();
+        }
+        if (await GetCmsNoteFolderIdAsync(instance, user, cancellationToken) is not null)
+        {
+            return CmsNoteFolderConflict();
+        }
+        var note = await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
+        if (note is null)
         {
             return NotFound();
         }
@@ -381,6 +456,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
 
     [HttpDelete("/w/{id:long}/notes/{noteId:long}")]
     [HttpDelete("/w/{id:long}/postit/{noteId:long}")]
+    [HttpPost("/w/{id:long}/notes/{noteId:long}/delete")]
     public async Task<IActionResult> DeleteNote(long id, long noteId, CancellationToken cancellationToken)
     {
         var user = HomeCloudUser.Current(User);
@@ -388,6 +464,10 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         if (instance is null || instance.Type == "postit")
         {
             return NotFound();
+        }
+        if (await GetCmsNoteFolderIdAsync(instance, user, cancellationToken) is not null)
+        {
+            return CmsNoteFolderConflict();
         }
         var note = await GetNoteForWidgetAsync(instance, noteId, user, cancellationToken);
         if (note is null)
@@ -416,6 +496,18 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
 
         return PartialView("LinkManager", await widgetRenderer.RenderAsync(instance, user, edit: true,
             cancellationToken));
+    }
+
+    [HttpGet("/w/{id:long}/links/pages")]
+    public async Task<IActionResult> LinkPages(long id, CancellationToken cancellationToken)
+    {
+        var user = HomeCloudUser.Current(User);
+        var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
+        if (instance is null)
+        {
+            return NotFound();
+        }
+        return Json(await internalLinks.GetPageChoicesAsync(cancellationToken));
     }
 
     [HttpPost("/w/{id:long}/links/icon")]
@@ -483,9 +575,14 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
-        if (instance is null || !ValidHttpUrl(input.Url))
+        if (instance is null)
         {
-            return BadRequest("Bitte eine gültige HTTP/HTTPS-Adresse eingeben.");
+            return NotFound();
+        }
+        var (success, error) = await TryNormalizeLinkInputAsync(input, cancellationToken);
+        if (!success)
+        {
+            return BadRequest(error);
         }
         var links = await store.ListAsync<LinkItem>(user.Id, HomeCloudKinds.Link, cancellationToken);
         var link = new LinkItem
@@ -493,6 +590,8 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
             InstanceId = id,
             Name = string.IsNullOrWhiteSpace(input.Name) ? input.Url : input.Name.Trim(),
             Url = input.Url.Trim(),
+            LinkType = input.LinkType,
+            ContentItemId = input.ContentItemId,
             Icon = input.Icon.Trim(),
             CheckStatus = input.CheckStatus,
             Sort = links.Count(item => item.InstanceId == id),
@@ -507,12 +606,19 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         var user = HomeCloudUser.Current(User);
         var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
         var link = await GetEntityAsync<LinkItem>(linkId, user.Id, HomeCloudKinds.Link, cancellationToken);
-        if (instance is null || link is null || link.InstanceId != id || !ValidHttpUrl(input.Url))
+        if (instance is null || link is null || link.InstanceId != id)
         {
             return NotFound();
         }
+        var (success, error) = await TryNormalizeLinkInputAsync(input, cancellationToken);
+        if (!success)
+        {
+            return BadRequest(error);
+        }
         link.Name = string.IsNullOrWhiteSpace(input.Name) ? input.Url : input.Name.Trim();
         link.Url = input.Url.Trim();
+        link.LinkType = input.LinkType;
+        link.ContentItemId = input.ContentItemId;
         link.Icon = input.Icon.Trim();
         link.CheckStatus = input.CheckStatus;
         await store.SaveAsync(link, user.Id, user.Name, HomeCloudKinds.Link, cancellationToken: cancellationToken);
@@ -527,6 +633,11 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         if (link is null || link.InstanceId != id || await GetInstanceAsync(id, user.Id, cancellationToken) is null)
         {
             return NotFound();
+        }
+        if (string.Equals(link.LinkType, "internal", StringComparison.OrdinalIgnoreCase))
+        {
+            var target = await internalLinks.ResolveAsync(link.ContentItemId, cancellationToken);
+            return Json(new { online = target is not null, status = target is null ? 404 : 200, isInternal = true });
         }
         try
         {
@@ -1036,10 +1147,23 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     private string AssistantPath() =>
         Request.Path.StartsWithSegments("/Admin") ? "/Admin/Assistant" : "/assistant";
 
+    [HttpPost("/admin/knowledgebase/retry")]
+    public async Task<IActionResult> RetryKnowledgeBase(CancellationToken cancellationToken)
+    {
+        var user = HomeCloudUser.Current(User);
+        if (!await authorizationService.AuthorizeAsync(User, HomeCloudPermissions.ManageKnowledgeBase))
+        {
+            return Forbid();
+        }
+        await outbox.RetryPendingRemovalsAsync(user, cancellationToken);
+        return Redirect("/");
+    }
+
     private async Task<IActionResult> DashboardAsync(bool edit)
     {
         var user = HomeCloudUser.Current(User);
         await dashboard.EnsureDefaultsAsync(user, HttpContext.RequestAborted);
+        var pendingRemovals = await outbox.CountPendingRemovalsAsync(user.Id, HttpContext.RequestAborted);
         var instances = await store.ListAsync<WidgetInstance>(user.Id, HomeCloudKinds.Widget, HttpContext.RequestAborted);
         var widgets = new List<WidgetViewModel>();
         foreach (var instance in instances.OrderBy(item => item.Y).ThenBy(item => item.X).ThenBy(item => item.Id))
@@ -1053,6 +1177,9 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
             Edit = edit,
             Widgets = widgets,
             AvailableWidgets = DashboardService.Definitions,
+            Error = pendingRemovals > 0
+                ? $"{pendingRemovals} KB-Bereinigungen sind noch ausstehend oder fehlgeschlagen."
+                : null,
             AntiForgeryToken = antiforgery.GetAndStoreTokens(HttpContext).RequestToken ?? "",
         });
     }
@@ -1133,6 +1260,80 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     private static string FormatDay(DateOnly day) =>
         day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    private async Task<WidgetViewModel?> GetCmsPostitEditorModelAsync(
+        WidgetInstance instance, HomeCloudUserContext user, bool edit, CancellationToken cancellationToken)
+    {
+        if (instance.Type != "postit")
+        {
+            return null;
+        }
+        var model = await widgetRenderer.RenderAsync(instance, user, edit, cancellationToken);
+        var note = await postitContent.GetEditorNoteAsync(instance, user, edit, null, cancellationToken);
+        if (note is null)
+        {
+            return null;
+        }
+        model.Note = note;
+        model.NoteHtml = markdown.ToHtml(note.Body, makeTasksInteractive: false);
+        model.ReturnUrl = Request.Path.Value ?? "/";
+        return model;
+    }
+
+    private async Task<IActionResult> SaveCmsPostitAsync(
+        WidgetInstance instance, NoteInput input, HomeCloudUserContext user, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await postitContent.SaveAsync(instance, input, user, null, cancellationToken);
+            if (Request.Headers.ContainsKey("HX-Request") || Request.Headers.ContainsKey("X-Requested-With"))
+            {
+                return Json(new { id = "", @base = result.BaseVersion });
+            }
+            return Redirect("/");
+        }
+        catch (PostitConcurrencyException)
+        {
+            return Conflict("Die Notiz wurde inzwischen woanders geändert.");
+        }
+        catch (YesSql.ConcurrencyException)
+        {
+            return Conflict("Die Notiz wurde inzwischen woanders geändert.");
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            return BadRequest(exception.Message);
+        }
+    }
+
+    private async Task<string?> GetCmsNoteFolderIdAsync(
+        WidgetInstance? instance, HomeCloudUserContext user, CancellationToken cancellationToken)
+    {
+        if (instance is null ||
+            (instance.Type != "notes" && instance.Type != "postit") ||
+            !NoteWidgetSettings.HasContentItemId(instance.Config))
+        {
+            return null;
+        }
+        var contentItemId = NoteWidgetSettings.ReadContentItemId(instance.Config);
+        if (contentItemId is null)
+        {
+            // Present, aber ungültig: nicht auf beschreibbare YesSql-Endpunkte fallen zurück.
+            return "";
+        }
+        var folder = await noteContent.GetOwnedFolderAsync(contentItemId, user.Id, cancellationToken);
+        // Auch eine nicht auflösbare CMS-Bindung blockiert den YesSql-Fallback;
+        // sonst könnten alte Endpunkte bei fehlender Orchard-Berechtigung schreiben.
+        return folder?.ContentItemId ?? contentItemId;
+    }
+
+    private IActionResult CmsNoteFolderRedirect(string contentItemId) =>
+        string.IsNullOrWhiteSpace(contentItemId)
+            ? Redirect("/Admin/Contents")
+            : Redirect($"/Admin/Contents/ContentItems/{Uri.EscapeDataString(contentItemId)}/Edit");
+
+    private IActionResult CmsNoteFolderConflict() =>
+        Conflict("Notizen in diesem Ordner werden im Orchard-BagPart verwaltet. Bitte den Ordner im CMS öffnen.");
+
     private async Task<WidgetInstance?> GetInstanceAsync(long id, string userId, CancellationToken cancellationToken)
     {
         var instance = await GetEntityAsync<WidgetInstance>(id, userId, HomeCloudKinds.Widget, cancellationToken);
@@ -1208,6 +1409,41 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     private static string NoteBase(Note note) => NoteText.Base(note);
 
     private static string HashToken(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    private async Task<(bool Success, string? Error)> TryNormalizeLinkInputAsync(
+        LinkInput input, CancellationToken cancellationToken)
+    {
+        input.LinkType = string.Equals(input.LinkType, "internal", StringComparison.OrdinalIgnoreCase)
+            ? "internal"
+            : "external";
+        input.ContentItemId = input.ContentItemId?.Trim();
+        if (input.LinkType == "internal")
+        {
+            if (string.IsNullOrWhiteSpace(input.ContentItemId))
+            {
+                return (false, "Bitte eine interne Seite auswählen.");
+            }
+            var target = await internalLinks.ResolveAsync(input.ContentItemId, cancellationToken);
+            if (target is null)
+            {
+                return (false, "Die ausgewählte interne Seite ist nicht verfügbar.");
+            }
+            if (string.IsNullOrWhiteSpace(input.Name))
+            {
+                input.Name = string.IsNullOrWhiteSpace(target.Title) ? "Interner Link" : target.Title;
+            }
+            input.Url = "";
+            input.CheckStatus = false;
+            return (true, null);
+        }
+
+        input.ContentItemId = null;
+        if (!ValidHttpUrl(input.Url))
+        {
+            return (false, "Bitte eine gültige HTTP/HTTPS-Adresse eingeben.");
+        }
+        return (true, null);
+    }
 
     private static bool ValidHttpUrl(string value) =>
         Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri) &&

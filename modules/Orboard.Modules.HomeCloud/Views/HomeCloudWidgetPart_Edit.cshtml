@@ -141,15 +141,41 @@ else if (Model.LegacyType == "wol")
     <p>Speichere das Widget zuerst, um Geräte hinzuzufügen.</p>
   }
 }
-else if (Model.LegacyType is "notes" or "postit")
+else if (Model.LegacyType == "grafana")
 {
   <hr />
-  <h3>Notizen-Ordner</h3>
+  <h3>Grafana Public Dashboard</h3>
   <div class="form-group">
-    <label asp-for="Folder">Ordner</label>
-    <input asp-for="Folder" class="form-control" maxlength="100" placeholder="Allgemein">
-    <small class="text-muted">Einen vorhandenen Ordnernamen wählen oder einen neuen Namen eingeben, um ihn anzulegen.</small>
+    <label asp-for="GrafanaUrl">Dashboard-URL</label>
+    <input asp-for="GrafanaUrl" class="form-control" type="url" required>
+    <small class="text-muted">Nur HTTPS ohne Zugangsdaten. Die Grafana-Seite muss Iframe-Einbettung erlauben.</small>
   </div>
+}
+else if (Model.LegacyType == "notes" || Model.LegacyType == "postit")
+{
+  <hr />
+  <h3>@(Model.LegacyType == "postit" ? "Postit-Ordner" : "Notizen-Ordner")</h3>
+  <div data-notes-folder-editor data-new-folder-value="@(Orboard.Modules.HomeCloud.Services.NoteContentService.NewFolderSelection)">
+    <div class="form-group">
+      <label asp-for="FolderSelection">Ordner</label>
+      <select asp-for="FolderSelection" class="form-control" data-folder-selection>
+        @foreach (var choice in Model.FolderChoices)
+        {
+          <option value="@choice.Value">@(choice.Name + (choice.IsLegacy ? " (bisheriger HomeCloud-Ordner)" : ""))</option>
+        }
+        <option value="@(Orboard.Modules.HomeCloud.Services.NoteContentService.NewFolderSelection)">Neuer Ordner anlegen …</option>
+      </select>
+      @if (!string.IsNullOrWhiteSpace(Model.FolderBindingError))
+      {
+        <p class="error" role="alert">@Model.FolderBindingError</p>
+      }
+    </div>
+    <div class="form-group" data-new-folder-fields hidden="@(Model.FolderSelection != Orboard.Modules.HomeCloud.Services.NoteContentService.NewFolderSelection ? "hidden" : null)">
+      <label asp-for="NewFolderName">Neuer Ordnername</label>
+      <input asp-for="NewFolderName" class="form-control" maxlength="100" placeholder="Allgemein">
+    </div>
+  </div>
+  <script src="/homecloud/notes-folder-editor.js" defer></script>
 }
 else if (Model.LegacyType == "links")
 {

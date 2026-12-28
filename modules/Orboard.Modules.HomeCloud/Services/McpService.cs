@@ -678,6 +678,10 @@ public sealed class McpService
         {
             throw new ToolFailure(exception.Message);
         }
+        if (await IsCmsBoundFolderAsync(access.UserId, folder, cancellationToken))
+        {
+            throw new ToolFailure("Notizen in CMS-gebundenen Ordnern sind über MCP schreibgeschützt. Bitte den CMS-Editor verwenden.");
+        }
         var note = new Note
         {
             Title = title,
@@ -704,6 +708,10 @@ public sealed class McpService
             throw new ToolFailure("Notiz nicht gefunden.");
         }
 
+        if (await IsCmsBoundFolderAsync(access.UserId, note.Folder, cancellationToken))
+        {
+            throw new ToolFailure("Notizen in CMS-gebundenen Ordnern sind über MCP schreibgeschützt. Bitte den CMS-Editor verwenden.");
+        }
         var addition = NormalizeNewlines(RequiredText(arguments, "content", "text", "append", "body"))
             .TrimEnd(' ', '\n');
         if (string.IsNullOrWhiteSpace(addition))
@@ -724,6 +732,30 @@ public sealed class McpService
             cancellationToken: cancellationToken);
         await _store.CommitAsync(cancellationToken);
         return NoteData(note);
+    }
+
+    private async Task<bool> IsCmsBoundFolderAsync(
+        string userId, string? folder, CancellationToken cancellationToken)
+    {
+        var widgets = await _store.ListAsync<WidgetInstance>(userId, HomeCloudKinds.Widget, cancellationToken);
+        var notesWidgets = widgets.Where(widget => widget.Type == "notes" || widget.Type == "postit").ToArray();
+        if (notesWidgets.Any(widget => NoteWidgetSettings.HasContentItemId(widget.Config) &&
+            NoteWidgetSettings.ReadContentItemId(widget.Config) is null))
+        {
+            // Ungültige CMS-Bindungen fail-closed für alle YesSql-Schreibzugriffe.
+            return true;
+        }
+        return notesWidgets.Any(widget =>
+        {
+            if (!NoteWidgetSettings.HasContentItemId(widget.Config))
+            {
+                return false;
+            }
+            var cmsFolder = NoteWidgetSettings.ReadFolder(widget.Config);
+            var legacyFolder = NoteWidgetSettings.ReadLegacyFolder(widget.Config);
+            return NoteWidgetSettings.FolderEquals(cmsFolder, folder) ||
+                (legacyFolder is not null && NoteWidgetSettings.FolderEquals(legacyFolder, folder));
+        });
     }
 
     private static JsonObject EventData(CalendarEvent calendarEvent)

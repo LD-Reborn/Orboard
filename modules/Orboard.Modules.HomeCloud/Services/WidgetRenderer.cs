@@ -12,7 +12,10 @@ public sealed class WidgetRenderer(
     MarkdownService markdown,
     ISchoolHolidayService schoolHolidayService,
     SystemMetricsService systemMetrics,
-    IFileService fileService)
+    IFileService fileService,
+    InternalLinkService internalLinks,
+    StrataWidgetService strataWidgetService,
+    NoteContentService noteContent)
 {
     public async Task<WidgetViewModel> RenderAsync(
         WidgetInstance instance,
@@ -20,7 +23,8 @@ public sealed class WidgetRenderer(
         bool edit,
         CancellationToken ct,
         DateTime? selectedDay = null,
-        DateTime? requestedMonth = null)
+        DateTime? requestedMonth = null,
+        bool isCms = false)
     {
         var selected = selectedDay is null ? (DateOnly?)null : DateOnly.FromDateTime(selectedDay.Value);
         var month = requestedMonth is null ? (DateOnly?)null : DateOnly.FromDateTime(requestedMonth.Value);
@@ -29,13 +33,71 @@ public sealed class WidgetRenderer(
             Instance = instance,
             Title = DashboardService.Definition(instance.Type)?.Title ?? instance.Type,
             Edit = edit,
+            AutoRefresh = !isCms && instance.Id > 0,
         };
         if (instance.Type is "notes" or "postit")
         {
             var folder = NoteWidgetSettings.ReadFolder(instance.Config);
-            model.Folder = folder;
-            model.Notes = await store.ListNotesAsync(user.Id, folder, ct);
-            if (instance.Type == "postit")
+            var hasCmsBinding = NoteWidgetSettings.HasContentItemId(instance.Config);
+            model.HasCmsFolderBinding = hasCmsBinding;
+            var contentItemId = hasCmsBinding
+                ? NoteWidgetSettings.ReadContentItemId(instance.Config)
+                : null;
+            if (hasCmsBinding && contentItemId is null)
+            {
+                model.Folder = folder;
+                model.Error = "Die CMS-Ordnerbindung ist ungültig. Die Bindung bleibt gesperrt.";
+                var legacyFolder = NoteWidgetSettings.ReadLegacyFolder(instance.Config);
+                if (legacyFolder is not null)
+                {
+                    var legacyNotes = await store.ListNotesAsync(user.Id, legacyFolder, ct);
+                    model.LegacyNotes = MapLegacyNotes(legacyNotes, markdown);
+                }
+            }
+            else if (contentItemId is not null)
+            {
+                // Die ID bleibt auch bei einem ungültigen oder nicht berechtigten
+                // Ordner erhalten; kein stiller Fallback auf einen anderen Ordner.
+                model.FolderContentItemId = contentItemId;
+                var contentFolder = await noteContent.GetOwnedFolderAsync(contentItemId, user.Id, ct);
+                if (contentFolder is not null)
+                {
+                    model.Folder = NoteContentService.GetFolderName(contentFolder);
+                    model.FolderVersion = $"{contentFolder.ContentItemVersionId}:{contentFolder.ModifiedUtc?.Ticks ?? 0}";
+                    if (instance.Type == "postit" && string.IsNullOrWhiteSpace(model.CmsContentItemId))
+                    {
+                        model.CmsContentItemId = contentFolder.ContentItemId;
+                    }
+                    model.CmsNotes = await noteContent.ListNotesAsync(contentFolder, user.Id, ct);
+                    var legacyFolder = NoteWidgetSettings.ReadLegacyFolder(instance.Config);
+                    var legacyNotes = legacyFolder is null
+                        ? new List<Note>()
+                        : (await store.ListNotesAsync(user.Id, legacyFolder, ct)).ToList();
+                    model.LegacyNotes = MapLegacyNotes(legacyNotes, markdown);
+                    if (instance.Type == "postit")
+                    {
+                        model.PostitNote = model.CmsNotes.OrderByDescending(note => note.UpdatedAt).FirstOrDefault();
+                    }
+                }
+                else
+                {
+                    model.Folder = folder;
+                    model.Error = "Der konfigurierte Orchard-Ordner ist nicht verfügbar oder die Berechtigung fehlt. Die Bindung bleibt erhalten.";
+                    var legacyFolder = NoteWidgetSettings.ReadLegacyFolder(instance.Config);
+                    var legacyNotes = legacyFolder is null
+                        ? new List<Note>()
+                        : (await store.ListNotesAsync(user.Id, legacyFolder, ct)).ToList();
+                    model.LegacyNotes = MapLegacyNotes(legacyNotes, markdown);
+                }
+            }
+            else
+            {
+                // Alte Konfigurationen haben nur einen logischen Ordnernamen.
+                // Sie bleiben dadurch vollständig auf YesSql lesbar.
+                model.Folder = folder;
+                model.Notes = await store.ListNotesAsync(user.Id, folder, ct);
+            }
+            if (instance.Type == "postit" && !hasCmsBinding)
             {
                 model.Note = model.Notes.OrderByDescending(note => note.UpdatedAt).FirstOrDefault() ??
                     new Note { Title = "Postit", Folder = folder };
@@ -54,8 +116,23 @@ public sealed class WidgetRenderer(
         }
         else if (instance.Type == "links")
         {
-            model.Links = (await store.ListAsync<LinkItem>(user.Id, HomeCloudKinds.Link, ct))
+            var links = (await store.ListAsync<LinkItem>(user.Id, HomeCloudKinds.Link, ct))
                 .Where(link => link.InstanceId == instance.Id).OrderBy(link => link.Sort).ToList();
+            foreach (var link in links)
+            {
+                if (string.Equals(link.LinkType, "internal", StringComparison.OrdinalIgnoreCase))
+                {
+                    var target = await internalLinks.ResolveAsync(link.ContentItemId, ct);
+                    link.ResolvedUrl = target?.Url;
+                    link.TargetTitle = target?.Title;
+                    link.CheckStatus = false;
+                }
+                else
+                {
+                    link.ResolvedUrl = link.Url;
+                }
+            }
+            model.Links = links;
         }
         else if (instance.Type == "wol")
         {
@@ -66,6 +143,14 @@ public sealed class WidgetRenderer(
         {
             model.Weather = await LoadWeatherAsync(instance, ct);
             model.WeatherView = WeatherWidgetViewModelFactory.Create(instance, model.Weather);
+        }
+        else if (instance.Type == "strata")
+        {
+            model.Strata = await strataWidgetService.GetAsync(ct);
+        }
+        else if (instance.Type == "grafana")
+        {
+            model.GrafanaUrl = GrafanaWidgetSettings.ReadUrl(instance.Config);
         }
         else if (instance.Type == "system")
         {
@@ -108,6 +193,10 @@ public sealed class WidgetRenderer(
         }
         return model;
     }
+
+    private static IReadOnlyList<CmsNote> MapLegacyNotes(IEnumerable<Note> notes, MarkdownService markdown) =>
+        notes.Select(note => new CmsNote(note.Id.ToString(), note.Title, note.Body,
+            markdown.ToHtml(note.Body, makeTasksInteractive: false))).ToArray();
 
     private async Task<IReadOnlyList<SchoolHoliday>> LoadCalendarSchoolHolidaysAsync(WidgetInstance instance,
         DateOnly? selectedDay, DateOnly? requestedMonth, DateTime now, CancellationToken cancellationToken)

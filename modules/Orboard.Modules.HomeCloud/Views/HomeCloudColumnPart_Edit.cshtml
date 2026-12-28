@@ -1,0 +1,9 @@
+@model Orboard.Modules.HomeCloud.Models.HomeCloudColumnEditViewModel
+<div class="form-group height-setting">
+  <label asp-for="Height">Höhe (Grid-Zeilen, 0 = automatisch)</label>
+  <input asp-for="Height" type="number" min="0" max="1000" class="form-control" />
+  <small class="text-muted">Automatisch passt die Spalte ihre Höhe an den enthaltenen Widgets an.</small>
+</div>
+<label class="check">
+  <input asp-for="Visible" type="checkbox" value="true"> Spalte sichtbar
+</label>

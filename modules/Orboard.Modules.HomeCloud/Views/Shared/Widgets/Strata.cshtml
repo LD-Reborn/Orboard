@@ -1,0 +1,32 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+@{
+  var strata = Model.Strata ?? new Orboard.Modules.HomeCloud.Models.StrataWidgetViewModel();
+}
+<div class="strata-widget"
+     hx-get="@(Model.AutoRefresh ? Model.Path : null)"
+     hx-target="@(Model.AutoRefresh ? $"#w-{Model.Instance.Id}" : null)"
+     hx-trigger="@(Model.AutoRefresh ? "every 10s [document.visibilityState == 'visible']" : null)">
+  @if (!string.IsNullOrWhiteSpace(strata.Error))
+  {
+    <p class="error" role="alert">@strata.Error</p>
+  }
+  else
+  {
+    <div class="strata-state">
+      <strong class="state-label">@strata.StateLabel</strong>
+      <span class="state-detail hint">@strata.StateDetail</span>
+    </div>
+    <dl class="strata-metrics">
+      <div class="mv-speed"><dt>@strata.MvSpeedLabel</dt><dd>@strata.MvSpeed</dd></div>
+      <div class="mv-prefill"><dt>@strata.MvPrefillLabel</dt><dd>@strata.MvPrefill</dd></div>
+      @if (!string.IsNullOrWhiteSpace(strata.CcSlotsText))
+      {
+        <div class="cc-slots-text"><dt>Conversation slots</dt><dd>@strata.CcSlotsText</dd></div>
+      }
+      @if (!string.IsNullOrWhiteSpace(strata.CcMemText))
+      {
+        <div class="cc-mem-text"><dt>Conversation cache</dt><dd>@strata.CcMemText</dd></div>
+      }
+    </dl>
+  }
+</div>

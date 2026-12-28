@@ -17,6 +17,7 @@ public sealed class CmsFeatureMigrations(IShellFeaturesManager features) : DataM
         "OrchardCore.Flows",
         "OrchardCore.Autoroute",
         "OrchardCore.Title",
+        "OrchardCore.Markdown",
         "OrchardCore.HomeRoute",
         "OrchardCore.ContentPreview",
     ];
@@ -24,13 +25,19 @@ public sealed class CmsFeatureMigrations(IShellFeaturesManager features) : DataM
     public async Task<int> CreateAsync()
     {
         await EnableMissingFeaturesAsync();
-        return 2;
+        return 3;
     }
 
     public async Task<int> UpdateFrom1Async()
     {
         await EnableMissingFeaturesAsync();
-        return 2;
+        return 3;
+    }
+
+    public async Task<int> UpdateFrom2Async()
+    {
+        await EnableMissingFeaturesAsync();
+        return 3;
     }
 
     private async Task EnableMissingFeaturesAsync()

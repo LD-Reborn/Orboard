@@ -15,6 +15,7 @@ public sealed class CmsMigrationRunner(IServiceProvider serviceProvider) : Modul
         "OrchardCore.Flows",
         "OrchardCore.Autoroute",
         "OrchardCore.Title",
+        "OrchardCore.Markdown",
         "OrchardCore.ContentPreview",
         "Orboard.Modules.HomeCloud",
     ];

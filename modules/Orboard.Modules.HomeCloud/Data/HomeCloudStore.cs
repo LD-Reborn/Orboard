@@ -78,7 +78,7 @@ public sealed class HomeCloudStore(ISession session)
     }
 
     public async Task<T> SaveAsync<T>(T entity, string userId, string userName, string kind, string? key = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool checkConcurrency = true)
         where T : HomeCloudEntity
     {
         var record = entity.Id == 0
@@ -127,7 +127,7 @@ public sealed class HomeCloudStore(ISession session)
         // OrchardCore committed den Tenant-Scope am Request-Ende. Nicht nach
         // jedem Einzelwrite committen: mehrere Änderungen bleiben so atomar und
         // die Identity Map bleibt für weitere Reads in diesem Request gültig.
-        await session.SaveAsync(record, checkConcurrency: true, cancellationToken: cancellationToken);
+        await session.SaveAsync(record, checkConcurrency: checkConcurrency, cancellationToken: cancellationToken);
         entity.Id = record.Id;
         entity.UserId = userId;
         entity.UserName = userName;

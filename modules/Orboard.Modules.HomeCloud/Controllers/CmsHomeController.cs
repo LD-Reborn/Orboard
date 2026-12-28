@@ -22,7 +22,8 @@ public sealed class CmsHomeController(
     IAuthorizationService authorizationService,
     HomeCloudStore store,
     WidgetRenderer renderer,
-    IAntiforgery antiforgery) : Controller
+    IAntiforgery antiforgery,
+    KnowledgeBaseSyncOutboxService outbox) : Controller
 {
     [HttpGet("/home")]
     public Task<IActionResult> Home() => Index();
@@ -54,6 +55,7 @@ public sealed class CmsHomeController(
             return NotFound();
         }
 
+        var pendingRemovals = await outbox.CountPendingRemovalsAsync(user.Id, HttpContext.RequestAborted);
         var widgets = await BuildWidgetsAsync(flowPart, user, HttpContext.RequestAborted);
         var tokens = antiforgery.GetAndStoreTokens(HttpContext);
         return View("Index", new HomeCloudPageViewModel
@@ -62,6 +64,9 @@ public sealed class CmsHomeController(
             UserName = user.Name,
             Widgets = widgets,
             AntiForgeryToken = tokens.RequestToken ?? "",
+            Error = pendingRemovals > 0
+                ? $"{pendingRemovals} KB-Bereinigungen sind noch ausstehend oder fehlgeschlagen."
+                : null,
         });
     }
 
@@ -69,11 +74,16 @@ public sealed class CmsHomeController(
         FlowPart flowPart, HomeCloudUserContext user, CancellationToken cancellationToken)
     {
         var widgets = new List<HomeCloudWidgetViewModel>();
-        foreach (var widget in flowPart.Widgets)
+        // Spalten bilden eigene Grid-Bereiche und stehen vor freien Widgets.
+        // OrderBy ist stabil: Innerhalb beider Gruppen bleibt die CMS-Reihenfolge.
+        var orderedWidgets = flowPart.Widgets
+            .OrderBy(widget => widget.ContentType == CmsContentMigrations.ColumnContentTypeName ? 0 : 1);
+        foreach (var widget in orderedWidgets)
         {
             var size = widget.TryGet<FlowMetadata>(out var flowMetadata) ? flowMetadata.Size : 100;
             if (widget.ContentType == CmsContentMigrations.ColumnContentTypeName)
             {
+                widget.TryGet<HomeCloudColumnPart>(out var columnPart);
                 if (!widget.TryGet<FlowPart>(out var columnFlow))
                 {
                     continue;
@@ -87,6 +97,7 @@ public sealed class CmsHomeController(
                 {
                     ContentItemId = widget.ContentItemId,
                     IsColumn = true,
+                    Hidden = columnPart?.Hidden == true,
                     Children = children,
                     Widget = new WidgetViewModel
                     {
@@ -94,7 +105,7 @@ public sealed class CmsHomeController(
                         Instance = new WidgetInstance { Type = "column" },
                     },
                     WidthColumns = HomeCloudWidgetViewModel.ColumnsForSize(size),
-                    Height = ColumnHeight(children),
+                    Height = columnPart is { Height: > 0 } ? columnPart.Height : ColumnHeight(children),
                 });
                 continue;
             }
@@ -119,7 +130,8 @@ public sealed class CmsHomeController(
             instance.Config = widgetPart.Config;
 
             var rendered = await renderer.RenderAsync(instance, user,
-                edit: instance.Type is "notes" or "postit", cancellationToken);
+                edit: instance.Type is "notes" or "postit", cancellationToken, isCms: true);
+            rendered.CmsContentItemId = widget.ContentItemId;
             if (widget.TryGet<TitlePart>(out var titlePart) && !string.IsNullOrWhiteSpace(titlePart.Title))
             {
                 rendered.Title = titlePart.Title;

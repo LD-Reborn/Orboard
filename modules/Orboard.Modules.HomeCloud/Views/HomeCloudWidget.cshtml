@@ -1,7 +1,8 @@
 @model Orboard.Modules.HomeCloud.Models.HomeCloudWidgetViewModel
 @if (Model.IsColumn)
 {
-  <section class="widget cms-widget column-widget" id="column-@Model.ContentItemId" style="--w: @Model.WidthColumns; --h: @Model.Height; grid-column: span var(--w); grid-row: span var(--h)">
+  <section class="widget cms-widget column-widget@(Model.Hidden ? " is-hidden" : "")" id="column-@Model.ContentItemId"
+           style="--w: @Model.WidthColumns; --h: @Model.Height; grid-column: span var(--w); grid-row: span var(--h)">
     <div class="widget-bar">
       <h2>@Model.Widget.Title</h2>
     </div>

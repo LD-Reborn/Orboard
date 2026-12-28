@@ -61,6 +61,14 @@
     </nav>
   </details>
 </header>
+@if (!string.IsNullOrWhiteSpace(Model.Error))
+{
+  <p class="error" role="alert">@Model.Error</p>
+  <form method="post" action="/admin/knowledgebase/retry">
+    @Html.AntiForgeryToken()
+    <button type="submit" class="btn">KB-Bereinigung erneut versuchen</button>
+  </form>
+}
 <main class="grid @(Model.Edit ? "grid-stack" : "")" data-csrf="@Model.AntiForgeryToken">
   @foreach (var widget in Model.Widgets)
   {

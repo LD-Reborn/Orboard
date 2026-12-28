@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using OrchardCore.Data;
 using OrchardCore.Data.Migration;
 using OrchardCore.Modules;
+using OrchardCore.Security.Permissions;
 using Orboard.Modules.HomeCloud.Data;
 using Orboard.Modules.HomeCloud.CmsMigrations;
 using Orboard.Modules.HomeCloud.Services;
@@ -17,9 +18,14 @@ public sealed class Startup : OrchardCore.Modules.StartupBase
 {
     public override void ConfigureServices(IServiceCollection services)
     {
+        services.AddPermissionProvider<HomeCloudPermissionProvider>();
         services.AddScoped<HomeCloudStore>();
         services.AddScoped<DashboardService>();
         services.AddScoped<WidgetRenderer>();
+        services.AddScoped<InternalLinkService>();
+        services.AddScoped<NoteContentService>();
+        services.AddScoped<PostitContentService>();
+        services.AddScoped<CmsNoteContentService>();
         services.AddScoped<OrchardAccountService>();
         services.AddSingleton<MarkdownService>();
         services.AddSingleton<WeatherGeocodingService>();
@@ -39,6 +45,14 @@ public sealed class Startup : OrchardCore.Modules.StartupBase
                 MaxAutomaticRedirections = 5,
             });
         services.AddSingleton<LinkFaviconService>();
+        services.AddHttpClient("StrataMetrics", client => client.Timeout = TimeSpan.FromSeconds(3));
+        services.AddScoped<StrataWidgetService>();
+        services.AddHttpClient("HomeCloudKnowledgeBase", client => client.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<KnowledgeBaseSecurityService>();
+        services.AddScoped<KnowledgeBaseMcpClient>();
+        services.AddScoped<KnowledgeBaseSyncService>();
+        services.AddScoped<KnowledgeBaseSyncOutboxService>();
         services.AddHttpClient("HomeCloudSchoolHolidays", client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddSingleton<ISchoolHolidayService>(provider => new SchoolHolidayService(
             provider.GetRequiredService<IHttpClientFactory>().CreateClient("HomeCloudSchoolHolidays")));
@@ -59,6 +73,7 @@ public sealed class Startup : OrchardCore.Modules.StartupBase
         services.AddDataMigration<Migrations>();
         services.AddDataMigration<CmsFeatureMigrations>();
         services.AddDataMigration<CmsWidgetTypeMigrations>();
+        services.AddDataMigration<CmsIntegrationWidgetMigrations>();
         services.AddDataMigration<CmsColumnMigrations>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IModularTenantEvents, AutomaticDataMigrations>());
         services.AddIndexProvider<HomeCloudRecordIndexProvider>();
