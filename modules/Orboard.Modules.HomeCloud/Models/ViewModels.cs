@@ -39,6 +39,7 @@ public sealed class WidgetViewModel
     public IReadOnlyList<LinkItem> Links { get; set; } = [];
     public IReadOnlyList<WolDevice> Devices { get; set; } = [];
     public object? Weather { get; set; }
+    public WeatherWidgetViewModel? WeatherView { get; set; }
     public object? Files { get; set; }
     public SystemWidgetViewModel? SystemStatus { get; set; }
     public CalendarEvent? Event { get; set; }
@@ -131,6 +132,7 @@ public sealed class NoteInput
 
 public sealed class LinkInput
 {
+    public long Id { get; set; }
     public string Name { get; set; } = "";
     public string Url { get; set; } = "";
     public string Icon { get; set; } = "";

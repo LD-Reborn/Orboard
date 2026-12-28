@@ -1,0 +1,24 @@
+@model Orboard.Modules.HomeCloud.Models.HomeCloudWidgetViewModel
+@if (Model.IsColumn)
+{
+  <section class="widget cms-widget column-widget" id="column-@Model.ContentItemId" style="--w: @Model.WidthColumns; --h: @Model.Height; grid-column: span var(--w); grid-row: span var(--h)">
+    <div class="widget-bar">
+      <h2>@Model.Widget.Title</h2>
+    </div>
+    <div class="column-content">
+      @foreach (var child in Model.Children)
+      {
+        <partial name="HomeCloudWidget" model="child" />
+      }
+    </div>
+  </section>
+}
+else
+{
+  <section class="widget cms-widget" id="w-@Model.Widget.Instance.Id" style="--w: @Model.WidthColumns; --h: @Model.Height; grid-column: span var(--w); grid-row: span var(--h)">
+    <div class="widget-bar">
+      <h2>@Model.Widget.Title</h2>
+    </div>
+    <partial name="Widgets/Widget" model="Model.Widget" />
+  </section>
+}

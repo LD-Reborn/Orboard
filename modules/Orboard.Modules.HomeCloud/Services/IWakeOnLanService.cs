@@ -56,4 +56,8 @@ public interface IWakeOnLanService
     Task<IReadOnlyList<WolDevice>> ScanAsync(
         IEnumerable<WolDevice> devices,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Sucht alle vollständigen Einträge in der Nachbartabelle.</summary>
+    Task<IReadOnlyList<WolDeviceScanResult>> ScanNetworkAsync(
+        CancellationToken cancellationToken = default);
 }

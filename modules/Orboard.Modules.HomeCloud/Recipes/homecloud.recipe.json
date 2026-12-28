@@ -15,6 +15,13 @@
         "OrchardCore.Admin",
         "OrchardCore.Diagnostics",
         "OrchardCore.DynamicCache",
+        "OrchardCore.Contents",
+        "OrchardCore.ContentTypes",
+        "OrchardCore.Widgets",
+        "OrchardCore.Flows",
+        "OrchardCore.ContentPreview",
+        "OrchardCore.Autoroute",
+        "OrchardCore.Title",
         "OrchardCore.HomeRoute",
         "OrchardCore.Localization",
         "OrchardCore.Features",
@@ -48,6 +55,17 @@
         "Action": "Index",
         "Controller": "Home",
         "Area": "TheTheme"
+      }
+    },
+    {
+      "name": "settings",
+      "ExternalRegistrationSettings": {
+        "DisableNewRegistrations": false,
+        "NoPassword": true,
+        "NoUsername": true,
+        "NoEmail": true,
+        "UseScriptToGenerateUsername": true,
+        "GenerateUsernameScript": "var username = ''; context.externalClaims.forEach(function(claim) { if (claim.type === 'preferred_username' && claim.value) username = claim.value; }); if (!username) { context.externalClaims.forEach(function(claim) { if ((claim.type === 'email' || claim.type === 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress') && claim.value) username = claim.value.split('@')[0]; }); } if (username) context.userName = username;"
       }
     }
   ]

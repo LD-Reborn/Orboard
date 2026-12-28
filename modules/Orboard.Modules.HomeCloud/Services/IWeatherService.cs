@@ -84,7 +84,10 @@ public sealed record CurrentWeather(
     double WindSpeedKilometersPerHour,
     double WindDirectionDegrees,
     double WindGustKilometersPerHour,
-    double? RelativeHumidityPercent);
+    double? RelativeHumidityPercent)
+{
+    public int? IsDay { get; init; }
+}
 
 /// <summary>
 /// Wetterdaten für einen einzelnen Tag.

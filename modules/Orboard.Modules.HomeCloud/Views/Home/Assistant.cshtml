@@ -1,16 +1,19 @@
 @model Orboard.Modules.HomeCloud.Models.WidgetViewModel
 @{
   Layout = null;
+  var backend = Context.Request.Path.StartsWithSegments("/Admin");
+  var assistantPath = backend ? "/Admin/Assistant" : "/assistant";
+  var backPath = backend ? "/Admin" : "/";
 }
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>KI-Zugänge</title><link rel="stylesheet" href="/homecloud/app.css"></head>
 <body>
-<header><strong>Homecloud · KI</strong><a class="button" href="/homecloud">Zurück</a></header>
+<header><strong>Homecloud · KI</strong><a class="button" href="@backPath">Zurück</a></header>
 <main class="grid">
   <section class="widget">
     <h2>Neuer KI-Zugang</h2>
     @if (!string.IsNullOrEmpty(Model.NewToken)) { <p>Token nur einmal anzeigen: <code>@Model.NewToken</code></p> }
-    <form method="post" action="/assistant">
+    <form method="post" action="@assistantPath">
       @Html.AntiForgeryToken()
       <input name="name" placeholder="Name" required>
       <label>Kalender <select name="calendar"><option value="0">Kein Zugriff</option><option value="1">Lesen</option><option value="2">Lesen und schreiben</option></select></label>
@@ -23,14 +26,14 @@
       {
         <li>
           @access.Name (Kalender: @access.Calendar, Notizen: @access.Notes)
-          <form method="post" action="/assistant/@access.Id" style="display:inline">
+          <form method="post" action="@(assistantPath)/@access.Id" style="display:inline">
             @Html.AntiForgeryToken()
             <input type="hidden" name="_method" value="PUT">
             <select name="calendar"><option value="0" selected="@(access.Calendar == 0)">Kein</option><option value="1" selected="@(access.Calendar == 1)">Lesen</option><option value="2" selected="@(access.Calendar == 2)">Schreiben</option></select>
             <select name="notes"><option value="0" selected="@(access.Notes == 0)">Kein</option><option value="1" selected="@(access.Notes == 1)">Lesen</option><option value="2" selected="@(access.Notes == 2)">Schreiben</option></select>
             <button type="submit">Rechte speichern</button>
           </form>
-          <form method="post" action="/assistant/@access.Id" style="display:inline">
+          <form method="post" action="@(assistantPath)/@access.Id" style="display:inline">
             @Html.AntiForgeryToken()
             <input type="hidden" name="_method" value="DELETE">
             <button type="submit">Widerrufen</button>

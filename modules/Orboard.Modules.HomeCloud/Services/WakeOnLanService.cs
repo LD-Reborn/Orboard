@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -116,6 +117,102 @@ public sealed class WakeOnLanService : IWakeOnLanService
         }
 
         return result;
+    }
+
+    public async Task<IReadOnlyList<WolDeviceScanResult>> ScanNetworkAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var neighbors = await ReadNeighborTableAsync(cancellationToken, filterNetworkDevices: true)
+            .ConfigureAwait(false);
+        var resolved = await Task.WhenAll(neighbors.Select(async entry =>
+        {
+            var name = await ResolveNameAsync(entry.Value, cancellationToken);
+            return (entry.Key, entry.Value, Name: name);
+        }));
+
+        var results = resolved.Select(item =>
+        {
+            var type = WolDeviceTypeClassifier.TypeByName(item.Name);
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                type = WolDeviceTypeClassifier.TypeByOui(item.Key);
+            }
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                type = "unbekannt";
+            }
+
+            var vendor = WolDeviceTypeClassifier.VendorByOui(item.Key);
+            return new WolDeviceScanResult
+            {
+                Name = string.IsNullOrWhiteSpace(item.Name) ? item.Value : item.Name,
+                Mac = item.Key,
+                Ip = item.Value,
+                Type = type,
+                TypeName = WolDeviceTypeClassifier.TypeName(type),
+                Vendor = vendor,
+                Display = WolDeviceTypeClassifier.Display(type, vendor),
+                Icon = WolDeviceTypeClassifier.IconFor(item.Key, type),
+            };
+        }).ToList();
+
+        return results.OrderBy(result =>
+            (result.Name == result.Ip ? 2 : 0) + (result.Type == "unbekannt" ? 1 : 0)).ToArray();
+    }
+
+    private static async Task<string?> ResolveNameAsync(string ip, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        try
+        {
+            var entry = await Dns.GetHostEntryAsync(ip, timeout.Token);
+            var name = entry.HostName?.TrimEnd('.');
+            if (string.IsNullOrWhiteSpace(name) ||
+                name.Contains(".in-addr.", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains(".ip6.", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            return name;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (SocketException)
+        {
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static HashSet<string> GetOwnMacAddresses()
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var networkInterface in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            var bytes = networkInterface.GetPhysicalAddress().GetAddressBytes();
+            if (bytes.Length != 6)
+            {
+                continue;
+            }
+            result.Add(string.Join(":", bytes.Select(value => value.ToString("x2", CultureInfo.InvariantCulture))));
+        }
+        return result;
+    }
+
+    private static bool IsVirtualInterface(string name)
+    {
+        string[] prefixes =
+        [
+            "docker", "br-", "veth", "virbr", "vnet", "vrrp", "lxc", "flannel",
+            "cni", "kube", "tap", "zt", "dummy",
+        ];
+        return prefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     }
 
     private static byte[] CreateMagicPacket(string normalizedMacAddress)
@@ -308,9 +405,10 @@ public sealed class WakeOnLanService : IWakeOnLanService
     }
 
     private async Task<Dictionary<string, string>> ReadNeighborTableAsync(
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool filterNetworkDevices = false)
     {
         var neighbors = new Dictionary<string, string>(StringComparer.Ordinal);
+        var ownMacs = filterNetworkDevices ? GetOwnMacAddresses() : null;
         if (!OperatingSystem.IsLinux())
         {
             return neighbors;
@@ -336,6 +434,11 @@ public sealed class WakeOnLanService : IWakeOnLanService
                 || !TryParseArpFlags(fields[2], out var flags)
                 || (flags & ArpFlagComplete) == 0
                 || !TryNormalizeMacAddress(fields[3], out var macAddress))
+            {
+                continue;
+            }
+            if (ownMacs is not null
+                && (ownMacs.Contains(macAddress) || IsVirtualInterface(fields[5])))
             {
                 continue;
             }

@@ -32,14 +32,51 @@
 }
 else
 {
-  <div class="tiles">
-    @foreach (var link in Model.Links)
-    {
-      <a class="tile" href="@link.Url" target="_blank" rel="noopener noreferrer">
-        @if (!string.IsNullOrWhiteSpace(link.Icon)) { <span class="icon">@link.Icon</span> }
-        <span>@link.Name</span>
-      </a>
-    }
-    @if (Model.Links.Count == 0) { <p class="empty">Noch keine Links. Über „Bearbeiten“ kannst du welche hinzufügen.</p> }
+  <div class="links" data-links-widget data-instance-id="@Model.Instance.Id">
+    <div class="tiles">
+      @foreach (var link in Model.Links)
+      {
+        var symbol = LinkIcon.UnicodeValue(link.Icon);
+        if (string.IsNullOrWhiteSpace(symbol))
+        {
+          var runes = link.Name.EnumerateRunes();
+          symbol = runes.MoveNext() ? runes.Current.ToString().ToUpperInvariant() : "?";
+        }
+        var imageUrl = LinkIcon.IsValidImage(link.Icon) ? LinkIcon.ImageUrl(link.Icon) : "";
+        var faviconUrl = LinkIcon.FaviconUrl(link.Url);
+        var packKey = LinkIcon.PackKey(link.Icon);
+        var fontAwesomeClass = LinkIcon.FontAwesomeCssClass(link.Icon);
+        <a class="tile" href="@link.Url" target="_blank" rel="noopener noreferrer">
+          <span class="icon" aria-hidden="true">
+            @if (!string.IsNullOrWhiteSpace(imageUrl))
+            {
+              <img class="link-image-icon" src="@imageUrl" alt="" width="20" height="20" loading="lazy">
+            }
+            else if (LinkIcon.IsFavicon(link.Icon) && !string.IsNullOrWhiteSpace(faviconUrl))
+            {
+              <img class="link-image-icon" src="@Model.Path/links/@link.Id/favicon/image" alt="" width="20" height="20" loading="lazy">
+            }
+            else if (!string.IsNullOrWhiteSpace(fontAwesomeClass))
+            {
+              <i class="@fontAwesomeClass link-font-awesome-icon" aria-hidden="true"></i>
+            }
+            else if (LinkIcon.IsValidPack(link.Icon))
+            {
+              <svg class="wol-icon link-pack-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#link-@packKey"></use></svg>
+            }
+            else
+            {
+              @symbol
+            }
+          </span>
+          <span>@link.Name</span>
+          @if (link.CheckStatus)
+          {
+            <span class="status" data-link-status-url="@Model.Path/links/@link.Id/status"></span>
+          }
+        </a>
+      }
+      @if (Model.Links.Count == 0) { <p class="empty">Noch keine Links.</p> }
+    </div>
   </div>
 }

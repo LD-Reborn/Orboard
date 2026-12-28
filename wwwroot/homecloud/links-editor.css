@@ -1,0 +1,267 @@
+.link-manager {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.link-manager [hidden] {
+  display: none !important;
+}
+
+.link-manager .link-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.link-manager .form-group {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.link-manager .link-name-field,
+.link-manager .link-url-field {
+  flex-basis: 14rem;
+}
+
+.link-manager .link-icon-field {
+  flex: 0 0 4rem;
+  max-width: none;
+}
+
+.link-manager .form-group > label {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--muted, #5f6b7a);
+  font-size: 0.875rem;
+}
+
+.link-manager .form-control {
+  width: 100%;
+}
+
+.link-manager .link-status-field {
+  flex: 0 0 auto;
+  margin: 0 0 0.5rem;
+  white-space: nowrap;
+}
+
+.link-manager .link-delete {
+  flex: 0 0 auto;
+  margin-top: 1.5rem;
+}
+
+.link-manager .hint,
+.link-manager .empty {
+  margin: 0;
+}
+
+.link-manager-rows {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.link-manager .link-symbol-popover-root,
+.link-manager .link-status-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.link-manager .link-symbol-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0.25rem;
+}
+
+.link-manager .link-symbol-trigger:hover,
+.link-manager .link-symbol-trigger:focus-visible {
+  border-color: var(--bs-primary, #0d6efd);
+  background: var(--bs-secondary-bg, var(--raised, rgb(127 127 127 / 10%)));
+}
+
+.link-manager .link-symbol-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  font-size: 1.25rem;
+}
+
+.link-manager .link-symbol-popover,
+.link-manager .link-status-help {
+  position: absolute;
+  z-index: 1050;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  width: min(19rem, calc(100vw - 2rem));
+  padding: 0.5rem;
+  border: 1px solid var(--bs-border-color, var(--line, #ccd5e0));
+  border-radius: 0.6rem;
+  background: var(--bs-body-bg, var(--card, #fff));
+  color: var(--bs-body-color, var(--text, #1f2937));
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 20%);
+}
+
+.link-manager .link-symbol-popover[hidden],
+.link-manager .link-status-help[hidden],
+.link-manager .link-icon-pack-picker[hidden] {
+  display: none;
+}
+
+.link-manager .link-symbol-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.link-manager .link-symbol-modes .btn {
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.link-manager .link-symbol-modes .btn:hover,
+.link-manager .link-symbol-modes .btn:focus-visible {
+  border-color: var(--bs-primary, #0d6efd);
+  background: var(--bs-secondary-bg, var(--raised-hover, rgb(127 127 127 / 20%)));
+  color: var(--bs-body-color, inherit);
+  transform: translateY(-1px);
+}
+
+.link-manager .link-icon-pack-picker {
+  display: block;
+  max-height: 20rem;
+  margin-top: 0.5rem;
+  overflow: auto;
+}
+
+.link-manager .link-icon-pack-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.link-manager .link-icon-pack-toolbar .form-control {
+  min-width: 0;
+}
+
+.link-manager .link-icon-pack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2rem, 1fr));
+  gap: 0.25rem;
+}
+
+.link-manager .link-icon-pack-empty {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  white-space: normal;
+}
+
+.link-manager .link-font-awesome-icon {
+  display: inline-block;
+  width: 1.25rem;
+  font-size: 1.1rem;
+  line-height: 1;
+  text-align: center;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.link-manager .link-pack-choice:hover .link-font-awesome-icon,
+.link-manager .link-pack-choice:focus-visible .link-font-awesome-icon {
+  transform: scale(1.2);
+}
+
+.link-manager .link-pack-choice.is-selected .link-font-awesome-icon {
+  color: var(--bs-primary, #0d6efd);
+}
+
+.link-manager .link-pack-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: var(--bs-tertiary-bg, var(--raised, rgb(127 127 127 / 10%)));
+  color: var(--bs-body-color, inherit);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.link-manager .link-pack-choice:hover,
+.link-manager .link-pack-choice:focus-visible {
+  border-color: var(--bs-primary, #0d6efd);
+  background: var(--bs-secondary-bg, var(--raised-hover, rgb(127 127 127 / 20%)));
+  transform: translateY(-1px);
+}
+
+.link-manager .link-pack-choice.is-selected {
+  border-color: var(--bs-primary, #0d6efd);
+  background: var(--bs-primary-bg-subtle, var(--raised-hover, rgb(127 127 127 / 20%)));
+  box-shadow: inset 0 0 0 1px var(--bs-primary, #0d6efd);
+}
+
+.link-manager .link-pack-choice.is-selected::after {
+  content: "✓";
+  margin-left: 0.2rem;
+  font-size: 0.8rem;
+}
+
+.link-manager .wol-icon {
+  fill: currentColor;
+}
+
+.link-manager .link-pack-icon,
+.link-manager .link-symbol-image {
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: contain;
+}
+
+.link-manager .link-status-help {
+  width: min(18rem, calc(100vw - 2rem));
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+
+.link-manager .link-status-control:hover .link-status-help,
+.link-manager .link-status-control:focus-within .link-status-help {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.link-manager .link-status-help p {
+  margin: 0.35rem 0 0;
+}
+
+.link-manager .link-add-row {
+  justify-self: start;
+}
+
+[data-bs-theme="dark"] .link-manager .link-symbol-popover,
+[data-bs-theme="dark"] .link-manager .link-status-help {
+  background: var(--bs-body-bg, #212529);
+  color: var(--bs-body-color, #dee2e6);
+  border-color: var(--bs-border-color, #495057);
+}
+
+[data-bs-theme="dark"] .link-manager .link-pack-choice {
+  background: var(--bs-tertiary-bg, #343a40);
+  color: var(--bs-body-color, #dee2e6);
+}
+
+@media (max-width: 60rem) {
+  .link-manager .link-form {
+    align-items: flex-start;
+  }
+}

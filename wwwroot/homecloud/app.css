@@ -9,6 +9,15 @@
   --card: rgb(18 32 58 / 88%);
   --raised: rgb(188 203 224 / 13%);
   --raised-hover: rgb(188 203 224 / 24%);
+  --weather-sun: url('/homecloud/weather/sun.svg');
+  --weather-stars: url('/homecloud/weather/stars.svg');
+  --weather-clouds: url('/homecloud/weather/clouds.svg');
+  --weather-rain: url('/homecloud/weather/rain.svg');
+  --weather-snow: url('/homecloud/weather/snow.svg');
+  --weather-fog: url('/homecloud/weather/fog.svg');
+  --weather-bolt: url('/homecloud/weather/bolt.svg');
+  --weather-hills: url('/homecloud/weather/hills.svg');
+  --weather-hills-snow: url('/homecloud/weather/hills-snow.svg');
 }
 
 body {
@@ -62,6 +71,93 @@ header strong {
   font-weight: 300;
   line-height: 1.2;
   margin-right: auto;
+}
+
+.header-username {
+  white-space: nowrap;
+}
+
+.header-menu {
+  position: relative;
+}
+
+.header-menu > summary {
+  list-style: none;
+}
+
+.header-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.header-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgb(188 203 224 / 40%);
+  border-radius: 0.6rem;
+  background: var(--card);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.header-menu-toggle:hover {
+  background: #2b3d5e;
+}
+
+.header-menu-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 1000;
+  min-width: 12rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: #12213c;
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 35%);
+}
+
+.header-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.header-menu-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.header-menu-panel .header-menu-item {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.header-menu-panel .header-menu-item:hover,
+.header-menu-panel .header-menu-item:focus-visible {
+  background: var(--raised-hover);
+  color: var(--accent);
+}
+
+.header-menu-panel form {
+  display: block;
 }
 
 input,
@@ -218,6 +314,21 @@ header :is(button, .button, select) {
   background: var(--card);
 }
 
+.column-widget {
+  min-width: 0;
+}
+
+.column-content {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: 5rem;
+  gap: 1rem;
+}
+
+.column-content > .widget {
+  min-width: 0;
+}
+
 .widget h2 {
   margin: 0 0 0.75rem;
   color: #dbe5f2;
@@ -280,6 +391,21 @@ header :is(button, .button, select) {
 .icon {
   font-size: 1.75rem;
   line-height: 1.2;
+}
+
+.icon .link-image-icon,
+.icon .link-pack-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.icon .link-font-awesome-icon {
+  display: inline-block;
+  width: 20px;
+  font-size: 18px;
+  line-height: 1;
+  text-align: center;
 }
 
 .status {
@@ -1583,6 +1709,77 @@ button:disabled {
 
 /* Wake on LAN */
 
+.wol-device-manager {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.wol-device-manager .link-form {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.wol-device-manager .wol-field {
+  display: flex;
+  flex: 1 1 7rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 10rem;
+}
+
+.wol-device-manager .wol-field .form-control {
+  flex: initial;
+  width: 100%;
+}
+
+.wol-device-manager .wol-field > label,
+.wol-device-manager .wol-icon-select > label {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.wol-device-manager .wol-action {
+  flex: 0 0 auto;
+}
+
+.wol-device-manager .wol-device .wol-delete {
+  margin-top: 1.5rem;
+}
+
+.wol-device-manager .wol-icon-field {
+  flex: 0 0 auto;
+  max-width: none;
+}
+
+@media (max-width: 60rem) {
+  .wol-device-manager .link-form {
+    flex-wrap: wrap;
+  }
+}
+
+.wol-device-new,
+.wol-device {
+  align-items: center;
+}
+
+.wol-device h4 {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.wol-scan-results,
+.wol-scan-results-content {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.wol-action {
+  white-space: nowrap;
+}
+
 .notice {
   margin: 0 0 0.75rem;
   padding: 0.4rem 0.7rem;
@@ -1614,13 +1811,8 @@ button:disabled {
   color: var(--ok);
 }
 
-.link-form .mac-field {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-
+.link-form .mac-field,
 .link-form .ip-field {
-  flex: 1 1 10rem;
   min-width: 0;
 }
 
@@ -1638,7 +1830,10 @@ button:disabled {
 
 .wol-icon-select {
   position: relative;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
 }
 
 button.wol-icon-button {
@@ -1734,4 +1929,12 @@ button.wol-icon-button {
   to {
     transform: rotate(1turn);
   }
+}
+
+.wol-device-manager .wol-icon-button {
+  display: inline-flex;
+  width: auto;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.6rem;
 }

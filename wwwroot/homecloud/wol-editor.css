@@ -1,0 +1,197 @@
+.wol-device-manager {
+  --text: #f1f5fb;
+  --muted: #bccbe0;
+  --accent: #ffc9a3;
+  --ok: #9fe0c4;
+  --error: #ffb3ad;
+  --line: rgb(188 203 224 / 28%);
+  --card: rgb(18 32 58 / 88%);
+  --raised: rgb(188 203 224 / 13%);
+  --raised-hover: rgb(188 203 224 / 24%);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.wol-device-manager .link-form {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.wol-device-manager .wol-field {
+  display: flex;
+  flex: 1 1 7rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 10rem;
+}
+
+.wol-device-manager .wol-field .form-control {
+  flex: initial;
+  width: 100%;
+}
+
+.wol-device-manager .wol-field > label,
+.wol-device-manager .wol-icon-select > label {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.wol-device-manager .wol-action {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.wol-device-manager .wol-device .wol-delete {
+  margin-top: 1.5rem;
+}
+
+.wol-device-manager .wol-icon-field {
+  flex: 0 0 auto;
+  max-width: none;
+}
+
+.wol-device-manager .wol-device-new,
+.wol-device-manager .wol-device {
+  align-items: center;
+}
+
+.wol-device-manager .wol-device h4 {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.wol-device-manager .wol-scan-results,
+.wol-device-manager .wol-scan-results-content {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.wol-device-manager .notice {
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.5rem;
+  background: rgb(159 224 196 / 16%);
+  color: var(--ok);
+}
+
+.wol-device-manager .wol-found .icon {
+  font-size: 1.25rem;
+}
+
+.wol-device-manager .wol-found .wol-name {
+  font-weight: 500;
+}
+
+.wol-device-manager .wol-found .wol-meta {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.wol-device-manager .wol-found .wol-dabei {
+  color: var(--ok);
+}
+
+.wol-device-manager .link-form .mac-field,
+.wol-device-manager .link-form .ip-field {
+  min-width: 0;
+}
+
+.wol-device-manager .wol-icon {
+  display: block;
+  fill: currentColor;
+  vertical-align: middle;
+}
+
+.wol-device-manager .icon .wol-icon,
+.wol-device-manager .wol-found .icon .wol-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.wol-device-manager .wol-icon-select {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.wol-device-manager button.wol-icon-button {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.6rem;
+}
+
+.wol-device-manager .wol-popover {
+  display: none;
+  inset: auto;
+  margin: 0;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  width: min(16rem, calc(100vw - 2rem));
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: rgb(18 32 58);
+  color: var(--text);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 35%);
+}
+
+@supports (anchor-name: --probe) {
+  .wol-device-manager .wol-popover {
+    position-area: bottom span-left;
+    position-try: flip-block;
+    margin-top: 0.35rem;
+  }
+}
+
+.wol-device-manager .wol-popover:popover-open,
+.wol-device-manager .wol-popover.wol-offen {
+  display: flex;
+}
+
+.wol-device-manager .wol-popover::backdrop {
+  background: transparent;
+}
+
+.wol-device-manager .wol-popover label.wol-icons {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  background: var(--raised);
+  cursor: pointer;
+}
+
+.wol-device-manager .wol-popover label.wol-icons:hover {
+  background: var(--raised-hover);
+}
+
+.wol-device-manager .wol-popover input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wol-device-manager .wol-popover label:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.wol-device-manager .wol-popover label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 60rem) {
+  .wol-device-manager .link-form {
+    flex-wrap: wrap;
+  }
+}

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using OrchardCore.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,6 +22,19 @@ builder.Services
     // .Configure( (app, routes, services) => {
     // })
 ;
+
+if (builder.Configuration.GetValue<bool>("Orboard:InsecureOidcCookies"))
+{
+    // The local test instance is HTTP-only. OIDC's default Secure=None cookies
+    // would not be returned by browsers on this callback.
+    builder.Services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
+    {
+        options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+        options.NonceCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.NonceCookie.SameSite = SameSiteMode.Lax;
+    });
+}
 
 var app = builder.Build();
 

@@ -176,7 +176,7 @@ public sealed class WeatherService : IWeatherService
 
     private static Uri BuildRequestUri(double latitude, double longitude)
     {
-        var currentFields = "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m";
+        var currentFields = "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m";
         var dailyFields = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,sunrise,sunset";
 
         var query = string.Join(
@@ -228,7 +228,10 @@ public sealed class WeatherService : IWeatherService
             Required(response.WindSpeed10m, "current.wind_speed_10m"),
             Required(response.WindDirection10m, "current.wind_direction_10m"),
             Required(response.WindGusts10m, "current.wind_gusts_10m"),
-            response.RelativeHumidity2m);
+            response.RelativeHumidity2m)
+        {
+            IsDay = response.IsDay,
+        };
     }
 
     private static IReadOnlyList<WeatherDayForecast> MapDaily(OpenMeteoDaily response, TimeSpan offset)
@@ -393,6 +396,9 @@ public sealed class WeatherService : IWeatherService
 
         [JsonPropertyName("weather_code")]
         public int? WeatherCode { get; set; }
+
+        [JsonPropertyName("is_day")]
+        public int? IsDay { get; set; }
 
         [JsonPropertyName("wind_speed_10m")]
         public double? WindSpeed10m { get; set; }

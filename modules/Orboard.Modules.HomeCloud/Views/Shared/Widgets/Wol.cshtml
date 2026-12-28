@@ -1,23 +1,45 @@
 @model Orboard.Modules.HomeCloud.Models.WidgetViewModel
-<div class="wol">
-  <ul class="notes">
+<div class="wol" data-wol-widget data-instance-id="@Model.Instance.Id">
+  @if (!string.IsNullOrWhiteSpace(Model.Message))
+  {
+    <p class="notice" role="status">@Model.Message</p>
+  }
+  @if (!string.IsNullOrWhiteSpace(Model.Error))
+  {
+    <p class="error" role="alert">@Model.Error</p>
+  }
+
+  <div class="tiles">
     @foreach (var device in Model.Devices)
     {
-      <li>
-        @device.Name <code>@device.Mac</code> @if (!string.IsNullOrWhiteSpace(device.Ip)) { <span>@device.Ip</span> }
-        <a href="@Model.Path/wol/@device.Id/status">Status</a>
-        @if (Model.Edit)
-        {
-          <a href="@Model.Path/wol/edit">Bearbeiten</a>
-          <form method="post" action="@Model.Path/wol/@device.Id/wake" style="display:inline">
-            @Html.AntiForgeryToken()
-            <button type="submit">Wecken</button>
-          </form>
-        }
-      </li>
+      var type = WolDeviceTypeClassifier.TypeByName(device.Name);
+      if (string.IsNullOrWhiteSpace(type))
+      {
+        type = WolDeviceTypeClassifier.TypeByOui(device.Mac);
+      }
+      var icon = WolDeviceTypeClassifier.IconFor(device.Mac, type);
+      if (!string.IsNullOrWhiteSpace(device.Icon))
+      {
+        icon = device.Icon;
+      }
+      <div class="tile" data-wol-device="@device.Id">
+        <span class="icon" aria-hidden="true">
+          <svg class="wol-icon" viewBox="0 0 24 24" width="20" height="20"><use href="#wol-@icon"></use></svg>
+        </span>
+        <span>@device.Name</span>
+        <form method="post" action="@Model.Path/wol/@device.Id/wake" data-wol-wake>
+          @Html.AntiForgeryToken()
+          <button type="submit">Wecken</button>
+        </form>
+        <span class="status" data-wol-status-url="@Model.Path/wol/@device.Id/status"></span>
+      </div>
     }
-  </ul>
-  @if (Model.Devices.Count == 0) { <p class="empty">Noch keine Geräte.</p> }
+    @if (Model.Devices.Count == 0)
+    {
+      <p class="empty">Noch keine Geräte. Unter „Geräte bearbeiten“ findet ein Scan das, was zuletzt im Netz unterwegs war.</p>
+    }
+  </div>
+
   @if (Model.Edit)
   {
     <a class="button" href="@Model.Path/wol/edit">Geräte verwalten</a>

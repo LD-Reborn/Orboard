@@ -8,6 +8,7 @@ using OrchardCore.Data;
 using OrchardCore.Data.Migration;
 using OrchardCore.Modules;
 using Orboard.Modules.HomeCloud.Data;
+using Orboard.Modules.HomeCloud.CmsMigrations;
 using Orboard.Modules.HomeCloud.Services;
 
 namespace Orboard.Modules.HomeCloud;
@@ -18,13 +19,26 @@ public sealed class Startup : OrchardCore.Modules.StartupBase
     {
         services.AddScoped<HomeCloudStore>();
         services.AddScoped<DashboardService>();
+        services.AddScoped<WidgetRenderer>();
         services.AddScoped<OrchardAccountService>();
         services.AddSingleton<MarkdownService>();
+        services.AddSingleton<WeatherGeocodingService>();
         services.AddHttpClient("HomeCloudWeather", client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddTransient<IWeatherService>(provider => new WeatherService(
             provider.GetRequiredService<IHttpClientFactory>().CreateClient("HomeCloudWeather")));
         services.AddHttpClient("HomeCloudLinks", client => client.Timeout = TimeSpan.FromSeconds(3))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = true,
+                MaxAutomaticRedirections = 5,
+            });
+        services.AddHttpClient("HomeCloudLinkFavicons", client => client.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = true,
+                MaxAutomaticRedirections = 5,
+            });
+        services.AddSingleton<LinkFaviconService>();
         services.AddHttpClient("HomeCloudSchoolHolidays", client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddSingleton<ISchoolHolidayService>(provider => new SchoolHolidayService(
             provider.GetRequiredService<IHttpClientFactory>().CreateClient("HomeCloudSchoolHolidays")));
@@ -43,6 +57,9 @@ public sealed class Startup : OrchardCore.Modules.StartupBase
         services.AddSingleton<SystemMetricsService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IModularTenantEvents, SystemMetricsSampler>());
         services.AddDataMigration<Migrations>();
+        services.AddDataMigration<CmsFeatureMigrations>();
+        services.AddDataMigration<CmsWidgetTypeMigrations>();
+        services.AddDataMigration<CmsColumnMigrations>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IModularTenantEvents, AutomaticDataMigrations>());
         services.AddIndexProvider<HomeCloudRecordIndexProvider>();
         services.AddIndexProvider<HomeCloudPostitIndexProvider>();

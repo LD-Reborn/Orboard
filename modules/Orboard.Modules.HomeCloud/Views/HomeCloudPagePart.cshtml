@@ -1,0 +1,13 @@
+@model Orboard.Modules.HomeCloud.Models.HomeCloudPageViewModel
+<link rel="stylesheet" href="/homecloud/gridstack.min.css">
+<link rel="stylesheet" href="/homecloud/app.css" asp-append-version="true">
+<link rel="stylesheet" href="/homecloud/fontawesome/css/all.min.css">
+<meta name="homecloud-csrf" content="@Model.AntiForgeryToken">
+<script src="/homecloud/htmx.min.js" defer></script>
+<script src="/homecloud/app.js" defer></script>
+<script src="/homecloud/notes.js" defer></script>
+<script src="/homecloud/calendar.js" defer></script>
+<style>
+  .flow { display: grid; gap: 1rem; }
+  .cms-widget { min-width: 0; }
+</style>

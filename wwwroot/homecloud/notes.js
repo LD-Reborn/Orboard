@@ -2,6 +2,16 @@
 (() => {
   const SAVE_DELAY = 800; // ms nach dem letzten Tastendruck
 
+  function csrfHeaders() {
+    const meta = document.querySelector('meta[name="homecloud-csrf"]');
+    if (meta?.content) return { 'X-CSRF-Token': meta.content };
+    try {
+      return JSON.parse(document.body.getAttribute('hx-headers') || '{}');
+    } catch {
+      return {};
+    }
+  }
+
   // ---- Speichern ----------------------------------------------------------
 
   const states = new WeakMap(); // je .note-card
@@ -33,7 +43,7 @@
       res = await fetch(card.dataset.url + path, {
         method,
         body,
-        headers: {'HX-Request': 'true', ...JSON.parse(document.body.getAttribute('hx-headers'))},
+        headers: {'HX-Request': 'true', ...csrfHeaders()},
         // Damit das Speichern einen Seitenwechsel übersteht; Browser erlauben
         // das nur für kleine Anfragen.
         keepalive: body.toString().length < 60000,

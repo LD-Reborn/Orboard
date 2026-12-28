@@ -1,0 +1,6 @@
+Link icon pack
+
+Tabler Icons: MIT License, https://tabler.io/icons
+Simple Icons: CC0, https://simpleicons.org
+
+Die SVG-Symbole werden mit currentColor dargestellt. Die Pack-Definition steht in link-icons.svg.

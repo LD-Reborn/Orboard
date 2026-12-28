@@ -1,0 +1,20 @@
+@model Orboard.Modules.HomeCloud.Models.WidgetViewModel
+<div class="link-manager-rows">
+  @if (Model.Links.Count == 0)
+  {
+    <p class="empty">Noch keine Links.</p>
+  }
+  @foreach (var link in Model.Links)
+  {
+    <div class="link-manager-item link-form" data-link-id="@link.Id">
+      <partial name="LinkManagerFields" model="link" />
+      <button type="button" class="btn btn-sm btn-danger link-delete" data-action="delete-link">Löschen</button>
+    </div>
+  }
+  <div class="link-manager-item link-form link-manager-new" data-link-new>
+    <partial name="LinkManagerFields" model="@(new Orboard.Modules.HomeCloud.Models.LinkItem { InstanceId = Model.Instance.Id, CheckStatus = true })" />
+    <button type="button" class="btn btn-sm btn-danger link-delete" data-action="delete-link">Löschen</button>
+  </div>
+</div>
+<button type="button" class="btn btn-sm link-add-row" data-action="add-link-row">Weitere Zeile</button>
+<p class="hint">Mehrere Links und Löschungen werden mit dem Speichern der gesamten Seite übernommen.</p>

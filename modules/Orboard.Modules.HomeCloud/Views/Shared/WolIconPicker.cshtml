@@ -1,0 +1,59 @@
+@model Orboard.Modules.HomeCloud.Models.WolIconPickerViewModel
+@{
+    var current = string.IsNullOrWhiteSpace(Model.Icon) ? "unbekannt" : Model.Icon;
+    var deviceIcons = new (string Key, string Name)[]
+    {
+        ("desktop", "Desktop"),
+        ("laptop", "Notebook"),
+        ("smartphone", "Smartphone"),
+        ("tablet", "Tablet"),
+        ("raspberrypi", "Raspberry Pi"),
+        ("nas", "NAS / Server"),
+        ("tv", "Fernseher"),
+        ("router", "Router"),
+        ("drucker", "Drucker"),
+        ("lautsprecher", "Lautsprecher"),
+        ("homeassistant", "Smart Home"),
+        ("vm", "VM / Container"),
+        ("unbekannt", "Unbekannt"),
+    };
+    var manufacturerIcons = new (string Key, string Name)[]
+    {
+        ("apple", "Apple"),
+        ("samsung", "Samsung"),
+        ("google", "Google"),
+        ("avm", "AVM (Fritzbox)"),
+        ("linux", "Linux"),
+        ("docker", "Docker"),
+        ("synology", "Synology"),
+        ("qnap", "QNAP"),
+        ("esphome", "ESPHome"),
+    };
+}
+<div class="wol-icon-select">
+  <input type="hidden" data-field="icon" value="@Model.Icon">
+  <label for="@Model.LabelFor">Symbol</label>
+  <button type="button" id="@Model.LabelFor" class="form-control btn btn-sm wol-icon-button" aria-label="Symbol wählen" title="Symbol wählen">
+    <svg class="wol-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#wol-@current"></use></svg>
+  </button>
+  <span class="wol-popover" popover="auto" role="group" aria-label="Symbol wählen">
+    <label class="wol-icons" title="Automatisch nach Geräteart">
+      <input type="radio" name="symbolwahl-@Model.GroupName" value="" checked="@(current == "unbekannt")">
+      <svg class="wol-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#wol-unbekannt"></use></svg>
+    </label>
+    @foreach (var icon in deviceIcons)
+    {
+      <label class="wol-icons" title="@icon.Name">
+        <input type="radio" name="symbolwahl-@Model.GroupName" value="@icon.Key" checked="@(current == icon.Key)">
+        <svg class="wol-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#wol-@icon.Key"></use></svg>
+      </label>
+    }
+    @foreach (var icon in manufacturerIcons)
+    {
+      <label class="wol-icons" title="@icon.Name">
+        <input type="radio" name="symbolwahl-@Model.GroupName" value="@icon.Key" checked="@(current == icon.Key)">
+        <svg class="wol-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#wol-@icon.Key"></use></svg>
+      </label>
+    }
+  </span>
+</div>

@@ -1,0 +1,22 @@
+@model Orboard.Modules.HomeCloud.Models.HomeCloudWidgetEditViewModel
+@using System.Globalization
+
+@if (!string.IsNullOrWhiteSpace(Model.Error))
+{
+  <p class="error alert alert-danger" role="alert">@Model.Error</p>
+}
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+  <p class="message alert alert-info" role="status">@Model.Message</p>
+}
+
+@foreach (var result in Model.Results)
+{
+  <div class="weather-place-choice">
+    <button type="button"
+            class="btn btn-sm btn-outline-secondary btn-block text-left weather-place-button"
+            data-latitude="@result.Latitude.ToString("R", CultureInfo.InvariantCulture)"
+            data-longitude="@result.Longitude.ToString("R", CultureInfo.InvariantCulture)"
+            data-location="@result.Location">@result.Location</button>
+  </div>
+}

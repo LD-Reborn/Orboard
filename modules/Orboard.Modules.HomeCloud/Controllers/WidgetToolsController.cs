@@ -231,6 +231,19 @@ public sealed class WidgetToolsController : Controller
         return PartialView("Widgets/WolEdit", await CreateWolModelAsync(instance, user, cancellationToken: cancellationToken));
     }
 
+    [HttpGet("/w/{id:long}/wol/manager")]
+    public async Task<IActionResult> WolManager(long id, CancellationToken cancellationToken)
+    {
+        var user = HomeCloudUser.Current(User);
+        var instance = await GetInstanceAsync(id, user.Id, "wol", cancellationToken);
+        if (instance is null)
+        {
+            return NotFound();
+        }
+
+        return PartialView("WolDeviceManager", await CreateWolModelAsync(instance, user, cancellationToken: cancellationToken));
+    }
+
     [HttpPost("/w/{id:long}/wol")]
     [AutoValidateAntiforgeryToken]
     public async Task<IActionResult> CreateWolDevice(long id, CancellationToken cancellationToken)
@@ -262,6 +275,12 @@ public sealed class WidgetToolsController : Controller
         }
 
         var devices = await GetDevicesAsync(id, user.Id, cancellationToken);
+        if (devices.Any(device => string.Equals(device.Mac, mac, StringComparison.OrdinalIgnoreCase)))
+        {
+            model.Error = "Ein Gerät mit dieser MAC-Adresse ist schon in der Liste.";
+            return WolEditResult(model, StatusCodes.Status422UnprocessableEntity);
+        }
+
         var device = new WolDevice
         {
             InstanceId = id,
@@ -310,6 +329,13 @@ public sealed class WidgetToolsController : Controller
                 out var visible, out var error))
         {
             model.Error = error;
+            return WolEditResult(model, StatusCodes.Status422UnprocessableEntity);
+        }
+
+        var devices = await GetDevicesAsync(id, user.Id, cancellationToken);
+        if (devices.Any(item => item.Id != deviceId && string.Equals(item.Mac, mac, StringComparison.OrdinalIgnoreCase)))
+        {
+            model.Error = "Ein anderes Gerät hat schon diese MAC-Adresse.";
             return WolEditResult(model, StatusCodes.Status422UnprocessableEntity);
         }
 
@@ -542,6 +568,38 @@ public sealed class WidgetToolsController : Controller
             : null;
         var model = await CreateWolModelAsync(instance, user, message, scanError, cancellationToken);
         return WolEditResult(model);
+    }
+
+    [HttpPost("/w/{id:long}/wol/manager/scan")]
+    [AutoValidateAntiforgeryToken]
+    public async Task<IActionResult> ScanWolDevicesForManager(long id, CancellationToken cancellationToken)
+    {
+        var user = HomeCloudUser.Current(User);
+        var instance = await GetInstanceAsync(id, user.Id, "wol", cancellationToken);
+        if (instance is null)
+        {
+            return NotFound();
+        }
+
+        var devices = await GetDevicesAsync(id, user.Id, cancellationToken);
+        var knownMacs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var device in devices)
+        {
+            if (_wol.TryNormalizeMacAddress(device.Mac, out var mac))
+            {
+                knownMacs.Add(mac);
+            }
+        }
+
+        var results = await _wol.ScanNetworkAsync(cancellationToken);
+        foreach (var result in results)
+        {
+            result.AlreadyAdded = knownMacs.Contains(result.Mac);
+        }
+
+        var model = await CreateWolModelAsync(instance, user, cancellationToken: cancellationToken);
+        model.ScanResults = results;
+        return PartialView("WolScanResults", model);
     }
 
     private async Task<IReadOnlyList<WeatherPlaceChoice>> GeocodeAsync(
@@ -782,12 +840,17 @@ public sealed class WidgetToolsController : Controller
         mac = string.Empty;
         ip = input?.Ip?.Trim() ?? string.Empty;
         icon = input?.Icon?.Trim() ?? string.Empty;
-        visible = input?.Visible ?? false;
+        // Geräte werden grundsätzlich angezeigt; die frühere Sichtbar-Checkbox ist entfernt.
+        visible = true;
         error = null;
 
+        if (name.Length == 0)
+        {
+            name = ip;
+        }
         if (name.Length is 0 or > 100)
         {
-            error = "Bitte einen Gerätenamen mit ein bis 100 Zeichen eingeben.";
+            error = "Bitte einen Namen oder eine IP-Adresse angeben.";
             return false;
         }
         if (!_wol.TryNormalizeMacAddress(input?.Mac, out mac))
@@ -1035,6 +1098,7 @@ public sealed class WolEditViewModel
 {
     public WidgetInstance Instance { get; set; } = new();
     public IReadOnlyList<WolDevice> Devices { get; set; } = [];
+    public IReadOnlyList<WolDeviceScanResult> ScanResults { get; set; } = [];
     public string? Message { get; set; }
     public string? Error { get; set; }
     public string Path => $"/w/{Instance.Id}";
@@ -1042,6 +1106,7 @@ public sealed class WolEditViewModel
 
 public sealed class WolDeviceInput
 {
+    public long Id { get; set; }
     public string? Name { get; set; }
     public string? Mac { get; set; }
     public string? Ip { get; set; }

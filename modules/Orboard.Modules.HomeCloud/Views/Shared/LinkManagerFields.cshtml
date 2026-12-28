@@ -1,0 +1,50 @@
+@model Orboard.Modules.HomeCloud.Models.LinkItem
+<div class="form-group link-name-field">
+  <label for="link-@Model.InstanceId-@Model.Id-name">Name</label>
+  <input id="link-@Model.InstanceId-@Model.Id-name" class="form-control" data-field="name" value="@Model.Name">
+</div>
+<div class="form-group link-icon-field">
+  <label for="link-@Model.InstanceId-@Model.Id-icon">Symbol</label>
+  <input type="hidden" data-field="icon" value="@Model.Icon">
+  <div class="link-symbol-popover-root">
+    <button type="button" id="link-@Model.InstanceId-@Model.Id-icon"
+            class="btn btn-sm link-symbol-trigger" data-action="toggle-link-symbol-popover"
+            aria-expanded="false" aria-label="Symbol wählen" title="Symbol wählen">
+      <span class="link-symbol-preview" data-symbol-preview aria-hidden="true"></span>
+    </button>
+    <div class="link-symbol-popover" data-link-symbol-popover role="dialog" aria-label="Symbol wählen" hidden>
+      <div class="link-symbol-modes">
+        <button type="button" class="btn btn-sm" data-action="choose-link-icon-pack">Icon-Pack</button>
+        <button type="button" class="btn btn-sm" data-action="upload-link-icon">Hochladen</button>
+        <button type="button" class="btn btn-sm" data-action="use-link-favicon">Ziel-Favicon</button>
+      </div>
+      <div class="link-icon-pack-picker" data-link-icon-pack-picker hidden>
+        <div class="link-icon-pack-toolbar">
+          <input type="search" class="form-control" data-icon-pack-search placeholder="Icon suchen…" aria-label="Icon suchen">
+          <select class="form-control" data-icon-pack-style aria-label="Icon-Stil">
+            <option value="">Alle Stile</option>
+            <option value="solid">Solid</option>
+            <option value="regular">Regular</option>
+            <option value="brands">Brands</option>
+          </select>
+        </div>
+        <div class="link-icon-pack-grid" data-icon-pack-grid></div>
+        <button type="button" class="btn btn-sm" data-action="more-icon-pack" hidden>Weitere anzeigen</button>
+      </div>
+    </div>
+  </div>
+  <input type="file" accept=".png,.jpg,.jpeg,.gif,.webp,.avif,.bmp,image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp" data-link-icon-file hidden>
+</div>
+<div class="form-group link-url-field">
+  <label for="link-@Model.InstanceId-@Model.Id-url">Adresse</label>
+  <input id="link-@Model.InstanceId-@Model.Id-url" class="form-control" data-field="url" value="@Model.Url" type="url">
+</div>
+<div class="link-status-control">
+  <label class="check link-status-field">
+    <input type="checkbox" data-field="checkStatus" aria-describedby="link-@Model.InstanceId-@Model.Id-status-help" checked="@(Model.CheckStatus ? "checked" : null)"> Status prüfen
+  </label>
+  <div class="link-status-help" id="link-@Model.InstanceId-@Model.Id-status-help" data-status-help role="tooltip">
+    <strong>Status prüfen</strong>
+    <p>Prüft die Zielseite regelmäßig und zeigt einen grünen oder roten Statuspunkt auf der Link-Kachel. Dabei wird nur die Zieladresse abgerufen.</p>
+  </div>
+</div>

@@ -15,16 +15,19 @@ using Orboard.Modules.HomeCloud.Services;
 
 namespace Orboard.Modules.HomeCloud.Controllers;
 
-[Route("homecloud")]
 [Authorize]
 [AutoValidateAntiforgeryToken]
 public sealed class HomeController(HomeCloudStore store, DashboardService dashboard, IAntiforgery antiforgery,
-    IWeatherService weather, MarkdownService markdown, IHttpClientFactory httpClientFactory,
-    IAuthenticationSchemeProvider authenticationSchemes, ISchoolHolidayService schoolHolidayService,
-    SystemMetricsService systemMetrics, IFileService fileService) : Controller
+    MarkdownService markdown, IHttpClientFactory httpClientFactory,
+    IAuthenticationSchemeProvider authenticationSchemes, WidgetRenderer widgetRenderer, IFileService files) : Controller
 {
     private const int MaxLayoutBytes = 1024 * 1024;
     private const int MaxLayoutRow = 1000;
+    private const long MaxLinkIconBytes = 5 * 1024 * 1024;
+    private static readonly HashSet<string> LinkIconExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp",
+    };
     private static readonly JsonSerializerOptions LayoutJsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -57,12 +60,6 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         return Redirect("/Login");
     }
 
-    [HttpGet("")]
-    public Task<IActionResult> Index() => DashboardAsync(edit: false);
-
-    [HttpGet("edit")]
-    public Task<IActionResult> Edit() => DashboardAsync(edit: true);
-
     [HttpGet("/w/{id:long}")]
     public async Task<IActionResult> Widget(long id, CancellationToken cancellationToken)
     {
@@ -74,7 +71,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         }
 
         Response.Headers.CacheControl = "no-store";
-        return PartialView("Widgets/Widget", await BuildWidgetAsync(instance, user, edit: false, cancellationToken));
+        return PartialView("Widgets/Widget", await widgetRenderer.RenderAsync(instance, user, edit: false, ct: cancellationToken));
     }
 
     [HttpPost("/w/{id:long}/remove")]
@@ -172,7 +169,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
             Config = definition.Config,
         };
         await store.SaveAsync(instance, user.Id, user.Name, HomeCloudKinds.Widget, cancellationToken: cancellationToken);
-        return RedirectToAction(nameof(Edit));
+        return Redirect("/");
     }
 
     // Notizen und Postit ---------------------------------------------------------
@@ -386,6 +383,80 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     public async Task<IActionResult> EditLinks(long id, CancellationToken cancellationToken) =>
         await WidgetPartialAsync(id, edit: true, cancellationToken);
 
+    [HttpGet("/w/{id:long}/links/manager")]
+    public async Task<IActionResult> LinksManager(long id, CancellationToken cancellationToken)
+    {
+        var user = HomeCloudUser.Current(User);
+        var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
+        if (instance is null)
+        {
+            return NotFound();
+        }
+
+        return PartialView("LinkManager", await widgetRenderer.RenderAsync(instance, user, edit: true,
+            cancellationToken));
+    }
+
+    [HttpPost("/w/{id:long}/links/icon")]
+    [RequestSizeLimit(MaxLinkIconBytes + 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxLinkIconBytes + 1024)]
+    public async Task<IActionResult> UploadLinkIcon(
+        long id, [FromForm] IFormFile? file, CancellationToken cancellationToken)
+    {
+        var user = HomeCloudUser.Current(User);
+        var instance = await GetInstanceAsync(id, user.Id, cancellationToken);
+        if (instance is null)
+        {
+            return NotFound();
+        }
+        if (file is null || file.Length <= 0)
+        {
+            return BadRequest("Bitte ein Bild auswählen.");
+        }
+        if (file.Length > MaxLinkIconBytes)
+        {
+            return StatusCode(StatusCodes.Status413RequestEntityTooLarge, "Das Symbol ist größer als 5 MiB.");
+        }
+
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        var contentType = file.ContentType?.ToLowerInvariant() ?? "";
+        if (!LinkIconExtensions.Contains(extension) ||
+            contentType.Contains("svg", StringComparison.Ordinal) ||
+            contentType.Contains("html", StringComparison.Ordinal) ||
+            contentType.Contains("xml", StringComparison.Ordinal))
+        {
+            return BadRequest("Erlaubt sind PNG, JPEG, GIF, WebP, AVIF und BMP.");
+        }
+
+        try
+        {
+            var rootEntries = await files.ListAsync("", cancellationToken);
+            if (!rootEntries.Any(entry => entry.IsDirectory &&
+                string.Equals(entry.Name, "LinkIcons", StringComparison.OrdinalIgnoreCase)))
+            {
+                try
+                {
+                    await files.CreateDirectoryAsync("", "LinkIcons", cancellationToken);
+                }
+                catch (IOException)
+                {
+                    // Ein paralleler Upload hat das Verzeichnis möglicherweise bereits angelegt.
+                }
+            }
+
+            await using var content = file.OpenReadStream();
+            var entry = await files.UploadAsync(
+                "LinkIcons", $"{Guid.NewGuid():N}{extension}", content,
+                expectedSize: file.Length, cancellationToken: cancellationToken);
+            var icon = LinkIcon.ImagePrefix + "/files/raw?path=" + entry.Path;
+            return Json(new { icon });
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return BadRequest("Das Symbol konnte nicht gespeichert werden.");
+        }
+    }
+
     [HttpPost("/w/{id:long}/links")]
     public async Task<IActionResult> CreateLink(long id, [FromForm] LinkInput input, CancellationToken cancellationToken)
     {
@@ -439,7 +510,9 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         try
         {
             using var client = httpClientFactory.CreateClient("HomeCloudLinks");
-            using var response = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, link.Url), cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Get, link.Url);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken);
             Response.Headers.CacheControl = "no-store";
             return Json(new { online = response.IsSuccessStatusCode, status = (int)response.StatusCode });
         }
@@ -828,7 +901,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         {
             return NotFound();
         }
-        var model = await BuildWidgetAsync(instance, user, edit: true, cancellationToken);
+        var model = await widgetRenderer.RenderAsync(instance, user, edit: true, ct: cancellationToken);
         model.AppPasswords = await store.ListAsync<AppPassword>(user.Id, HomeCloudKinds.AppPassword, cancellationToken);
         model.Address = $"{Request.Scheme}://{Request.Host}/dav/";
         model.Subscription = $"{Request.Scheme}://{Request.Host}/dav/termine.ics";
@@ -847,7 +920,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)).TrimEnd('=');
         var access = new AppPassword { Name = name.Trim(), Hash = HashToken(secret) };
         await store.SaveAsync(access, user.Id, user.Name, HomeCloudKinds.AppPassword, HashToken(secret), cancellationToken);
-        var model = await BuildWidgetAsync(instance, user, edit: true, cancellationToken);
+        var model = await widgetRenderer.RenderAsync(instance, user, edit: true, ct: cancellationToken);
         model.AppPasswords = await store.ListAsync<AppPassword>(user.Id, HomeCloudKinds.AppPassword, cancellationToken);
         model.NewPassword = secret;
         model.Address = $"{Request.Scheme}://{Request.Host}/dav/";
@@ -871,6 +944,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     // KI-Zugänge -----------------------------------------------------------------
 
     [HttpGet("/assistant")]
+    [HttpGet("/Admin/Assistant")]
     public async Task<IActionResult> Assistant(CancellationToken cancellationToken)
     {
         var user = HomeCloudUser.Current(User);
@@ -881,6 +955,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     }
 
     [HttpPost("/assistant")]
+    [HttpPost("/Admin/Assistant")]
     public async Task<IActionResult> AddAssistant([FromForm] string name, [FromForm] int calendar, [FromForm] int notes, CancellationToken cancellationToken)
     {
         var user = HomeCloudUser.Current(User);
@@ -904,6 +979,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     }
 
     [HttpPut("/assistant/{id:long}")]
+    [HttpPut("/Admin/Assistant/{id:long}")]
     public async Task<IActionResult> UpdateAssistant(long id, [FromForm] int calendar, [FromForm] int notes, CancellationToken cancellationToken)
     {
         var user = HomeCloudUser.Current(User);
@@ -919,10 +995,11 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         access.Calendar = calendar;
         access.Notes = notes;
         await store.SaveAsync(access, user.Id, user.Name, HomeCloudKinds.Assistant, cancellationToken: cancellationToken);
-        return RedirectToAction(nameof(Assistant));
+        return Redirect(AssistantPath());
     }
 
     [HttpDelete("/assistant/{id:long}")]
+    [HttpDelete("/Admin/Assistant/{id:long}")]
     public async Task<IActionResult> DeleteAssistant(long id, CancellationToken cancellationToken)
     {
         var user = HomeCloudUser.Current(User);
@@ -932,8 +1009,11 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
             return NotFound();
         }
         await store.DeleteAsync(id, user.Id, HomeCloudKinds.Assistant, cancellationToken);
-        return RedirectToAction(nameof(Assistant));
+        return Redirect(AssistantPath());
     }
+
+    private string AssistantPath() =>
+        Request.Path.StartsWithSegments("/Admin") ? "/Admin/Assistant" : "/assistant";
 
     private async Task<IActionResult> DashboardAsync(bool edit)
     {
@@ -943,7 +1023,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         var widgets = new List<WidgetViewModel>();
         foreach (var instance in instances.OrderBy(item => item.Y).ThenBy(item => item.X).ThenBy(item => item.Id))
         {
-            widgets.Add(await BuildWidgetAsync(instance, user, edit, HttpContext.RequestAborted));
+            widgets.Add(await widgetRenderer.RenderAsync(instance, user, edit, HttpContext.RequestAborted));
         }
         return View("Index", new DashboardViewModel
         {
@@ -964,168 +1044,18 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         {
             return NotFound();
         }
-        return PartialView("Widgets/Widget", await BuildWidgetAsync(instance, user, edit, cancellationToken,
-            selectedDay, requestedMonth));
-    }
-
-    private async Task<WidgetViewModel> BuildWidgetAsync(WidgetInstance instance, HomeCloudUserContext user, bool edit,
-        CancellationToken cancellationToken, DateOnly? selectedDay = null, DateOnly? requestedMonth = null)
-    {
-        var model = new WidgetViewModel
-        {
-            Instance = instance,
-            Title = DashboardService.Definition(instance.Type)?.Title ?? instance.Type,
-            Edit = edit,
-        };
-        if (instance.Type is "notes" or "postit")
-        {
-            model.Notes = await store.ListAsync<Note>(user.Id, HomeCloudKinds.Note, cancellationToken);
-            if (instance.Type == "postit")
-            {
-                model.Note = model.Notes.FirstOrDefault(note => note.Title == "Postit") ?? new Note { Title = "Postit" };
-                model.NoteHtml = markdown.ToHtml(model.Note.Body);
-            }
-        }
-        else if (instance.Type == "calendar")
-        {
-            model.Events = await store.ListAsync<CalendarEvent>(user.Id, HomeCloudKinds.Event, cancellationToken);
-            model.UserName = user.Name;
-            var now = DateTime.Now;
-            var schoolHolidays = await LoadCalendarSchoolHolidaysAsync(instance, selectedDay, requestedMonth,
-                now, cancellationToken);
-            model.Calendar = CalendarWidgetService.Build(instance, model.Events, schoolHolidays, now,
-                selectedDay, requestedMonth);
-        }
-        else if (instance.Type == "links")
-        {
-            model.Links = (await store.ListAsync<LinkItem>(user.Id, HomeCloudKinds.Link, cancellationToken))
-                .Where(link => link.InstanceId == instance.Id).OrderBy(link => link.Sort).ToList();
-        }
-        else if (instance.Type == "wol")
-        {
-            model.Devices = (await store.ListAsync<WolDevice>(user.Id, HomeCloudKinds.WolDevice, cancellationToken))
-                .Where(device => device.InstanceId == instance.Id).OrderBy(device => device.Sort).ToList();
-        }
-        else if (instance.Type == "weather")
-        {
-            model.Weather = await LoadWeatherAsync(instance, cancellationToken);
-        }
-        else if (instance.Type == "system")
-        {
-            model.SystemStatus = systemMetrics.GetView(instance.Id);
-        }
-        else if (instance.Type == "files")
-        {
-            var widget = new FilesWidgetViewModel
-            {
-                Writable = fileService is FileService service && service.Writable,
-            };
-            try
-            {
-                var entries = await fileService.ListAsync(cancellationToken: cancellationToken);
-                widget.Entries = entries.Select(entry => new FilesWidgetEntry
-                {
-                    Name = entry.Name,
-                    Path = entry.Path,
-                    IsDirectory = entry.IsDirectory,
-                    SizeText = entry.IsDirectory ? "" : FilesController.FormatSize(entry.Size),
-                    Protected = fileService.IsProtected(entry.Path),
-                }).ToArray();
-                var space = await fileService.GetSpaceAsync(cancellationToken);
-                if (space is not null)
-                {
-                    widget.SpaceText = $"{FilesController.FormatSize(space.Used)} von {FilesController.FormatSize(space.Total)} belegt · {FilesController.FormatSize(space.Free)} frei";
-                    widget.SpacePercent = Math.Clamp((int)Math.Round(space.Percent, MidpointRounding.AwayFromZero), 0, 100);
-                }
-                else
-                {
-                    widget.Error = "Speicherplatz nicht verfügbar.";
-                }
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                widget.Error = exception.Message;
-            }
-
-            model.Files = widget;
-        }
-        return model;
+        return PartialView("Widgets/Widget", await widgetRenderer.RenderAsync(instance, user, edit, cancellationToken,
+            selectedDay?.ToDateTime(TimeOnly.MinValue), requestedMonth?.ToDateTime(TimeOnly.MinValue)));
     }
 
     private async Task<WidgetViewModel> NoteViewModelAsync(WidgetInstance instance, Note note, HomeCloudUserContext user,
         bool edit, CancellationToken cancellationToken)
     {
-        var model = await BuildWidgetAsync(instance, user, edit, cancellationToken);
+        var model = await widgetRenderer.RenderAsync(instance, user, edit, cancellationToken);
         model.Note = note;
         model.NoteOwnTitle = NoteText.OwnTitle(note);
         model.NoteHtml = markdown.ToHtml(note.Body);
         return model;
-    }
-
-    private async Task<IReadOnlyList<SchoolHoliday>> LoadCalendarSchoolHolidaysAsync(WidgetInstance instance,
-        DateOnly? selectedDay, DateOnly? requestedMonth, DateTime now, CancellationToken cancellationToken)
-    {
-        var settings = CalendarWidgetService.ReadSettings(instance.Config);
-        if (!settings.School || !GermanHolidayCalendar.TryParseState(settings.State, out var state)) return [];
-
-        var today = DateOnly.FromDateTime(now);
-        var month = requestedMonth ?? (selectedDay is { } selected
-            ? new DateOnly(selected.Year, selected.Month, 1)
-            : new DateOnly(today.Year, today.Month, 1));
-        var first = new DateOnly(month.Year, month.Month, 1);
-        var next = first.AddMonths(1);
-        var from = first.AddDays(-(((int)first.DayOfWeek + 6) % 7));
-        var to = next.AddDays((8 - (int)next.DayOfWeek) % 7);
-        var result = new List<SchoolHoliday>();
-        await AddSchoolHolidaysAsync(from, to, state, result, cancellationToken);
-        if (selectedDay is null)
-        {
-            await AddSchoolHolidaysAsync(today, today.AddYears(1), state, result, cancellationToken);
-        }
-        return result
-            .GroupBy(item => item.Id)
-            .Select(group => group.First())
-            .OrderBy(item => item.StartDate)
-            .ToList();
-    }
-
-    private async Task AddSchoolHolidaysAsync(DateOnly from, DateOnly toExclusive, GermanState state,
-        List<SchoolHoliday> target, CancellationToken cancellationToken)
-    {
-        if (toExclusive <= from || toExclusive == DateOnly.MaxValue) return;
-        try
-        {
-            var holidays = await schoolHolidayService.GetSchoolHolidaysAsync(state, from,
-                toExclusive.AddDays(-1), cancellationToken);
-            target.AddRange(holidays);
-        }
-        catch (SchoolHolidayException)
-        {
-            // Der Kalender bleibt auch ohne Netzverbindung mit Feiertagen nutzbar.
-        }
-        catch (ArgumentException)
-        {
-            // Ein sehr weit entfernter Monatswunsch hat keinen Schulferien-Cache.
-        }
-    }
-
-    private async Task<WeatherResult?> LoadWeatherAsync(WidgetInstance instance, CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var config = JsonDocument.Parse(instance.Config);
-            if (!config.RootElement.TryGetProperty("latitude", out var latitude) ||
-                !config.RootElement.TryGetProperty("longitude", out var longitude) ||
-                !latitude.TryGetDouble(out var lat) || !longitude.TryGetDouble(out var lon))
-            {
-                return null;
-            }
-            return await weather.GetWeatherAsync(lat, lon, cancellationToken);
-        }
-        catch (JsonException)
-        {
-            return WeatherResult.Failure("Die Wetterkonfiguration ist ungültig.");
-        }
     }
 
     private IActionResult NoteSavedResult(long widgetId, Note note, bool postit)

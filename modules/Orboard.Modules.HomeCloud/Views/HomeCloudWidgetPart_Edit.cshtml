@@ -1,0 +1,164 @@
+@model Orboard.Modules.HomeCloud.Models.HomeCloudWidgetEditViewModel
+@using System.Globalization
+<style>
+  .widget-editor-body > div > .edit-container div.form-group.height-setting:only-of-type > label {
+    display: block;
+  }
+  .weather-config {
+    margin-top: 1rem;
+  }
+  .weather-config .weather-map {
+    height: 320px;
+    width: 100%;
+    border: 1px solid var(--line, #ccd5e0);
+    border-radius: 0.5rem;
+  }
+  .weather-config .weather-map-layout {
+    margin-bottom: 0.75rem;
+  }
+  .weather-config .weather-search {
+    margin-bottom: 0.5rem;
+  }
+  .weather-config .weather-search-input {
+    margin-top: 0.25rem;
+  }
+  .weather-config .weather-results {
+    margin-top: 0.5rem;
+  }
+  .weather-config .weather-place-choice {
+    display: block;
+    margin: 0 0 0.25rem;
+  }
+  .weather-config .weather-place-choice .btn {
+    white-space: normal;
+  }
+  .weather-config .weather-status.error {
+    color: #b42318;
+  }
+  @@media (max-width: 767px) {
+    .weather-config .weather-map {
+      height: 260px;
+    }
+  }
+</style>
+@{
+    var latitude = Model.Latitude?.ToString("R", CultureInfo.InvariantCulture) ?? "";
+    var longitude = Model.Longitude?.ToString("R", CultureInfo.InvariantCulture) ?? "";
+    var mapUrl = string.IsNullOrEmpty(latitude) || string.IsNullOrEmpty(longitude)
+        ? "https://www.openstreetmap.org/"
+        : $"https://www.openstreetmap.org/?mlat={latitude}&mlon={longitude}#map=12/{latitude}/{longitude}";
+}
+
+<input asp-for="ContentItemId" type="hidden" />
+<input asp-for="LegacyWidgetId" type="hidden" />
+<input asp-for="WolDevicesJson" type="hidden" data-legacy-widget-id="@Model.LegacyWidgetId" />
+<input asp-for="LinksJson" type="hidden" data-legacy-widget-id="@Model.LegacyWidgetId" />
+<div class="form-group height-setting">
+  <label asp-for="Height">Höhe (Grid-Zeilen)</label>
+  <input asp-for="Height" type="number" min="1" class="form-control" />
+</div>
+
+@if (Model.LegacyType == "weather")
+{
+  <div class="weather-config" data-content-item-id="@Model.ContentItemId">
+    <h3>Wetterort</h3>
+    <input type="hidden" class="weather-csrf" value="@Model.AntiForgeryToken" />
+    <link rel="stylesheet" href="/homecloud/vendor/leaflet/leaflet.css">
+    <p class="text-muted">Karte anklicken oder Marker ziehen. Ein Suchergebnis setzt den Marker auf den ausgewählten Ort.</p>
+
+    <div class="row weather-map-layout">
+      <div class="col-12 col-md-8 weather-map-column">
+        <div id="weather-map-@Model.ContentItemId" class="weather-map"
+             data-latitude="@latitude" data-longitude="@longitude"></div>
+      </div>
+      <div class="col-12 col-md-4 weather-search-column">
+        <div class="weather-search form-group">
+          <label for="weather-query-@Model.ContentItemId">Ort suchen</label>
+          <input id="weather-query-@Model.ContentItemId" class="form-control weather-search-input"
+                 type="search" value="@Model.Query" minlength="2" maxlength="100" placeholder="z. B. Berlin">
+          <button type="button" class="btn btn-primary btn-block weather-search-button mt-2">Suchen</button>
+        </div>
+        <div id="weather-results-@Model.ContentItemId" class="weather-results">
+          <partial name="CmsWeatherResults" model="Model" />
+        </div>
+      </div>
+    </div>
+
+    <div class="row weather-coordinates">
+      <div class="form-group col-12 col-md-4">
+        <label asp-for="Latitude">Breitengrad</label>
+        <input asp-for="Latitude" class="form-control weather-latitude" type="number" step="any" min="-90" max="90" required>
+      </div>
+      <div class="form-group col-12 col-md-4">
+        <label asp-for="Longitude">Längengrad</label>
+        <input asp-for="Longitude" class="form-control weather-longitude" type="number" step="any" min="-180" max="180" required>
+      </div>
+      <div class="form-group col-12 col-md-4">
+        <label asp-for="Location">Ortsname</label>
+        <input asp-for="Location" class="form-control weather-location" maxlength="200" placeholder="Berlin">
+      </div>
+    </div>
+    <button type="button" class="btn btn-primary weather-save-button mt-2">Ort speichern</button>
+    <p class="weather-status small" role="status" aria-live="polite"></p>
+    <p class="small"><a class="weather-map-link" href="@mapUrl" target="_blank" rel="noreferrer">Ort auf der Karte öffnen</a></p>
+  </div>
+  <script src="/homecloud/vendor/leaflet/leaflet.js" defer></script>
+  <script src="/homecloud/weather-map.js" defer></script>
+}
+else if (Model.LegacyType == "calendar")
+{
+  <hr />
+  <div class="form-group">
+    <label asp-for="State">Bundesland</label>
+    <select asp-for="State" class="form-control">
+      <option value="">Nur bundesweite Feiertage</option>
+      @foreach (var state in Model.States)
+      {
+        <option value="@state.Code" selected="@(state.Code == Model.State)">@state.Name</option>
+      }
+    </select>
+  </div>
+  <label class="check"><input asp-for="Special" type="checkbox" value="true"> Besondere Tage wie Muttertag, Advent oder Zeitumstellung</label>
+  <br />
+  <label class="check"><input asp-for="School" type="checkbox" value="true"> Schulferien</label>
+}
+else if (Model.LegacyType == "wol")
+{
+  <hr />
+  <h3>Wake-on-LAN-Geräte</h3>
+  <link rel="stylesheet" href="/homecloud/wol-editor.css" asp-append-version="true">
+  @if (Model.LegacyWidgetId > 0)
+  {
+    <div class="wol-device-manager"
+         data-manager-url="/w/@Model.LegacyWidgetId/wol/manager"
+         data-base-url="/w/@Model.LegacyWidgetId">
+      <p>Lädt …</p>
+    </div>
+    <script src="/homecloud/wol-manager.js" defer></script>
+  }
+  else
+  {
+    <p>Speichere das Widget zuerst, um Geräte hinzuzufügen.</p>
+  }
+}
+else if (Model.LegacyType == "links")
+{
+  <hr />
+  <h3>Links</h3>
+  <link rel="stylesheet" href="/homecloud/links-editor.css" asp-append-version="true">
+  <link rel="stylesheet" href="/homecloud/fontawesome/css/all.min.css">
+  @if (Model.LegacyWidgetId > 0)
+  {
+    <div class="link-manager"
+         data-csrf="@Model.AntiForgeryToken"
+         data-manager-url="/w/@Model.LegacyWidgetId/links/manager"
+         data-base-url="/w/@Model.LegacyWidgetId">
+      <p>Lädt …</p>
+    </div>
+    <script src="/homecloud/links-manager.js" defer></script>
+  }
+  else
+  {
+    <p>Speichere das Widget zuerst, um Links hinzuzufügen.</p>
+  }
+}

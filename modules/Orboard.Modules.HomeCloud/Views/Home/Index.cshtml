@@ -1,4 +1,5 @@
 ﻿@model Orboard.Modules.HomeCloud.Models.DashboardViewModel
+@using Orboard.Modules.HomeCloud.CmsMigrations
 @{
     Layout = null;
 }
@@ -10,9 +11,22 @@
   <title>Homecloud</title>
   <meta name="theme-color" content="#0d1930">
   <link rel="stylesheet" href="/homecloud/gridstack.min.css">
-  <link rel="stylesheet" href="/homecloud/app.css">
+  <link rel="stylesheet" href="/homecloud/app.css" asp-append-version="true">
+  <link rel="stylesheet" href="/homecloud/fontawesome/css/all.min.css">
   <style>
-    :root { --scene: url('/homecloud/winter.svg'); --postit: url('/homecloud/postit.svg'); }
+    :root {
+      --scene: url('/homecloud/winter.svg');
+      --postit: url('/homecloud/postit.svg');
+      --weather-sun: url('/homecloud/weather/sun.svg');
+      --weather-stars: url('/homecloud/weather/stars.svg');
+      --weather-clouds: url('/homecloud/weather/clouds.svg');
+      --weather-rain: url('/homecloud/weather/rain.svg');
+      --weather-snow: url('/homecloud/weather/snow.svg');
+      --weather-fog: url('/homecloud/weather/fog.svg');
+      --weather-bolt: url('/homecloud/weather/bolt.svg');
+      --weather-hills: url('/homecloud/weather/hills.svg');
+      --weather-hills-snow: url('/homecloud/weather/hills-snow.svg');
+    }
     @@font-face { font-family: Outfit; font-weight: 100 900; font-display: swap; src: url('/homecloud/outfit.woff2') format('woff2'); }
     @@font-face { font-family: Kalam; font-weight: 400 700; font-display: swap; src: url('/homecloud/kalam.woff2') format('woff2'); }
   </style>
@@ -29,14 +43,23 @@
 <body hx-headers='{"X-CSRF-Token": "@Model.AntiForgeryToken"}'>
 <header>
   <strong>Homecloud</strong>
-  <a class="button assistant-link" href="/assistant">KI</a>
-  <a id="done" class="button" href="@(Model.Edit ? "/homecloud" : "/homecloud/edit")">@(Model.Edit ? "Fertig" : "Bearbeiten")</a>
+  <span class="header-username">@Model.UserName</span>
   <span id="save-status" role="status"></span>
-  <form method="post" action="/logout">
-    @Html.AntiForgeryToken()
-    <span>@Model.UserName</span>
-    <button type="submit">Abmelden</button>
-  </form>
+  <details class="header-menu">
+    <summary class="header-menu-toggle" aria-label="Menü" aria-expanded="false">☰</summary>
+    <nav class="header-menu-panel" aria-label="Seitenmenü">
+      <ul class="header-menu-list">
+        <li><a id="done" class="header-menu-item" href="/Admin/Contents/ContentItems/@CmsContentMigrations.DefaultPageId/Edit">Seite bearbeiten</a></li>
+        <li><a class="header-menu-item" href="/Admin/Assistant">KI-Einstellungen</a></li>
+        <li>
+          <form method="post" action="/logout">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="header-menu-item">Abmelden</button>
+          </form>
+        </li>
+      </ul>
+    </nav>
+  </details>
 </header>
 <main class="grid @(Model.Edit ? "grid-stack" : "")" data-csrf="@Model.AntiForgeryToken">
   @foreach (var widget in Model.Widgets)

@@ -1,27 +1,58 @@
 @model Orboard.Modules.HomeCloud.Models.WidgetViewModel
-<div class="weather">
-  <h3>Wetter</h3>
-  @if (Model.Weather is Orboard.Modules.HomeCloud.Services.WeatherResult result)
+@{
+    var view = Model.WeatherView ?? new WeatherWidgetViewModel();
+    var available = view.Available;
+    var weatherClass = available ? $" {view.Phase} is-{view.ConditionIcon}" : "";
+    var refresh = available ? "10m" : "1m";
+    var notConfigured = view.NotConfigured || Model.Weather is null;
+}
+<div class="weather@weatherClass" hx-get="@Model.Path" hx-target="#w-@Model.Instance.Id"
+     hx-trigger="every @refresh [document.visibilityState == 'visible'], visibilitychange[document.visibilityState == 'visible'] from:document">
+  @if (available)
   {
-    if (result.IsSuccess && result.Data is not null)
-    {
-      <p><strong>@result.Data.Current.TemperatureCelsius °C</strong> · @result.Data.Current.WeatherDescription</p>
-      <p>Gefühlt @result.Data.Current.ApparentTemperatureCelsius °C · Wind @result.Data.Current.WindSpeedKilometersPerHour km/h</p>
-      <ul>
-        @foreach (var day in result.Data.Daily.Take(7))
-        {
-          <li>@day.Date.ToString("dd.MM.") · @day.WeatherDescription · @day.MinimumTemperatureCelsius/@day.MaximumTemperatureCelsius °C</li>
-        }
-      </ul>
-    }
-    else if (!string.IsNullOrWhiteSpace(result.Error))
-    {
-      <p class="error">@result.Error</p>
-    }
+    <div class="now">
+      <partial name="Widgets/WeatherIcon" model="view.ConditionIcon" />
+      <strong>@view.Temperature</strong>
+      <p>@view.ConditionText<br><span class="hint">Gefühlt @view.Apparent</span></p>
+    </div>
+    <ol class="days">
+      @foreach (var day in view.Days)
+      {
+        <li>
+          <span class="hint">@day.Name</span>
+          <span role="img" aria-label="@day.ConditionText" title="@day.ConditionText">
+            <partial name="Widgets/WeatherIcon" model="day.ConditionIcon" />
+          </span>
+          <span><span title="Höchstwert">@day.Maximum</span> <span class="hint" title="Tiefstwert">@day.Minimum</span></span>
+          @if (day.RainProbability is { } rain)
+          {
+            <span class="hint" title="Regenwahrscheinlichkeit"><svg class="drop" viewBox="0 0 10 14" role="img" aria-label="Regenwahrscheinlichkeit"><path d="M5 1c2 3 4 5 4 8a4 4 0 0 1-8 0c0-3 2-5 4-8z" /></svg>@rain %</span>
+          }
+        </li>
+      }
+    </ol>
+  }
+  else if (notConfigured)
+  {
+    <p>Für welchen Ort möchtest du das Wetter sehen?</p>
+    <a class="button" href="@Model.Path/weather/edit">Ort einstellen</a>
   }
   else
   {
-    <p>Wetterort nicht konfiguriert.</p>
+    <p>Der Wetterdienst ist gerade nicht erreichbar.</p>
   }
-  @if (Model.Edit) { <a class="button" href="@Model.Path/weather/edit">Ort einstellen</a> }
+
+  @if (available)
+  {
+    <p class="source">
+      <button class="quiet" hx-get="@Model.Path/weather/edit" hx-trigger="click" title="Ort ändern" aria-label="@view.Place, Ort ändern">@view.Place</button>
+      <span class="hint">
+        @if (view.Outdated is not null)
+        {
+          <text>Stand @view.Outdated Uhr · </text>
+        }
+        Daten: <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
+      </span>
+    </p>
+  }
 </div>

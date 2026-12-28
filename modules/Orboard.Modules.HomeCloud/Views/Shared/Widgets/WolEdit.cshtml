@@ -19,7 +19,6 @@
     <input name="mac" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF" required>
     <input name="ip" placeholder="IPv4 optional">
     <input name="icon" maxlength="50" placeholder="Symbol optional">
-    <label><input type="checkbox" name="visible" value="true"> Sichtbar</label>
     <button type="submit">Gerät hinzufügen</button>
   </form>
 
@@ -43,13 +42,11 @@
         <input name="mac" value="@device.Mac" maxlength="17" required>
         <input name="ip" value="@device.Ip" placeholder="IPv4 optional">
         <input name="icon" value="@device.Icon" maxlength="50" placeholder="Symbol optional">
-        <label><input type="checkbox" name="visible" value="true" checked="@device.Visible"> Sichtbar</label>
         <button type="submit">Speichern</button>
       </form>
 
       <form method="post" action="@path/wol/@device.Id/wake" class="wol-device-wake">
         @Html.AntiForgeryToken()
-        <input name="broadcastAddress" placeholder="Broadcast optional">
         <button type="submit">Gerät wecken</button>
       </form>
 

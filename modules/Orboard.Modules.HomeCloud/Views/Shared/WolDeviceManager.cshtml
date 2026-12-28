@@ -1,0 +1,70 @@
+@model Orboard.Modules.HomeCloud.Controllers.WolEditViewModel
+@{
+    var newPicker = new WolIconPickerViewModel
+    {
+        GroupName = $"new-{Model.Instance.Id}",
+        LabelFor = $"wol-icon-new-{Model.Instance.Id}",
+    };
+}
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+  <p class="message notice" role="status">@Model.Message</p>
+}
+@if (!string.IsNullOrWhiteSpace(Model.Error))
+{
+  <p class="error" role="alert">@Model.Error</p>
+}
+
+@if (Model.Devices.Count == 0)
+{
+  <p class="empty">Noch keine Geräte.</p>
+}
+@foreach (var device in Model.Devices)
+{
+  var picker = new WolIconPickerViewModel
+  {
+    Icon = device.Icon,
+    GroupName = $"device-{Model.Instance.Id}-{device.Id}",
+    LabelFor = $"wol-icon-{Model.Instance.Id}-{device.Id}",
+  };
+  <div class="wol-device link-form" data-device-id="@device.Id">
+    <div class="wol-field wol-icon-field">
+      <partial name="WolIconPicker" model="picker" />
+    </div>
+    <div class="wol-field">
+      <label for="wol-@Model.Instance.Id-@device.Id-name">Name</label>
+      <input id="wol-@Model.Instance.Id-@device.Id-name" class="form-control wol-name-field" data-field="name" value="@device.Name" maxlength="100">
+    </div>
+    <div class="wol-field">
+      <label for="wol-@Model.Instance.Id-@device.Id-mac">MAC-Adresse</label>
+      <input id="wol-@Model.Instance.Id-@device.Id-mac" class="form-control mac-field" data-field="mac" value="@device.Mac" maxlength="17" aria-required="true">
+    </div>
+    <div class="wol-field">
+      <label for="wol-@Model.Instance.Id-@device.Id-ip">IP-Adresse</label>
+      <input id="wol-@Model.Instance.Id-@device.Id-ip" class="form-control ip-field" data-field="ip" value="@device.Ip">
+    </div>
+    <button type="button" class="btn btn-sm btn-danger wol-action wol-delete" data-action="delete">Löschen</button>
+  </div>
+}
+
+<div class="wol-device-new link-form">
+  <div class="wol-field wol-icon-field">
+    <partial name="WolIconPicker" model="newPicker" />
+  </div>
+  <div class="wol-field">
+    <label for="wol-new-@Model.Instance.Id-name">Name</label>
+    <input id="wol-new-@Model.Instance.Id-name" class="form-control wol-name-field" data-field="name" maxlength="100">
+  </div>
+  <div class="wol-field">
+    <label for="wol-new-@Model.Instance.Id-mac">MAC-Adresse</label>
+    <input id="wol-new-@Model.Instance.Id-mac" class="form-control mac-field" data-field="mac" maxlength="17" aria-required="true">
+  </div>
+  <div class="wol-field">
+    <label for="wol-new-@Model.Instance.Id-ip">IP-Adresse</label>
+    <input id="wol-new-@Model.Instance.Id-ip" class="form-control ip-field" data-field="ip">
+  </div>
+  <button type="button" class="btn btn-sm btn-primary wol-action wol-add" data-action="add">Gerät hinzufügen</button>
+</div>
+
+<button type="button" class="btn btn-sm btn-secondary wol-action wol-scan" data-action="scan">Geräte suchen</button>
+<div class="wol-scan-results" aria-live="polite"></div>
