@@ -31,6 +31,25 @@ public static class GrafanaWidgetSettings
         return DefaultUrl;
     }
 
+    public static bool ReadBorderless(string? config)
+    {
+        if (string.IsNullOrWhiteSpace(config))
+        {
+            return false;
+        }
+        try
+        {
+            using var document = JsonDocument.Parse(config);
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("borderless", out var borderless) &&
+                borderless.ValueKind == JsonValueKind.True;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     public static string NormalizeUrl(string? value)
     {
         var url = string.IsNullOrWhiteSpace(value) ? DefaultUrl : value.Trim();

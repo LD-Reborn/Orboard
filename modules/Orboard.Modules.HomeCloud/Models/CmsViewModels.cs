@@ -38,6 +38,7 @@ public class HomeCloudWidgetEditViewModel
     public double? Longitude { get; set; }
     public string? Location { get; set; }
     public string GrafanaUrl { get; set; } = GrafanaWidgetSettings.DefaultUrl;
+    public bool GrafanaBorderless { get; set; }
     public string Query { get; set; } = "";
     public IReadOnlyList<WeatherPlaceChoice> Results { get; set; } = [];
     public string? State { get; set; }

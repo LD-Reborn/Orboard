@@ -1978,6 +1978,27 @@ button.wol-icon-button {
   flex-shrink: 0;
 }
 
+/* Borderless Grafana: nur das iframe, ohne Widget-Titel oder Card. */
+.widget:not(.column-widget):has(.grafana-widget.grafana-borderless) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.widget:not(.column-widget):has(.grafana-widget.grafana-borderless) > .widget-bar {
+  display: none;
+}
+
+.grafana-widget.grafana-borderless {
+  gap: 0;
+}
+
+.grafana-widget.grafana-borderless iframe {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
 .strata-widget {
   display: grid;
   gap: 0.75rem;

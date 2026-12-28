@@ -151,6 +151,7 @@ public sealed class WidgetRenderer(
         else if (instance.Type == "grafana")
         {
             model.GrafanaUrl = GrafanaWidgetSettings.ReadUrl(instance.Config);
+            model.GrafanaBorderless = GrafanaWidgetSettings.ReadBorderless(instance.Config);
         }
         else if (instance.Type == "system")
         {

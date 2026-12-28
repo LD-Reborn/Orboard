@@ -183,6 +183,7 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
             else if (legacyType == "grafana")
             {
                 model.GrafanaUrl = GrafanaWidgetSettings.ReadUrl(part.Config);
+                model.GrafanaBorderless = GrafanaWidgetSettings.ReadBorderless(part.Config);
             }
             else if (legacyType is "notes" or "postit")
             {
@@ -264,6 +265,7 @@ public sealed class HomeCloudWidgetPartDisplayDriver(
                 config = JsonSerializer.Serialize(new
                 {
                     url = GrafanaWidgetSettings.NormalizeUrl(model.GrafanaUrl),
+                    borderless = model.GrafanaBorderless,
                 }, JsonOptions);
             }
             catch (ArgumentException exception)

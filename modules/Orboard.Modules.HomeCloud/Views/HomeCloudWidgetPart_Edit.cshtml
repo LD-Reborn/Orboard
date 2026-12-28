@@ -150,6 +150,10 @@ else if (Model.LegacyType == "grafana")
     <input asp-for="GrafanaUrl" class="form-control" type="url" required>
     <small class="text-muted">Nur HTTPS ohne Zugangsdaten. Die Grafana-Seite muss Iframe-Einbettung erlauben.</small>
   </div>
+  <label class="check">
+    <input asp-for="GrafanaBorderless" type="checkbox" value="true"> Borderless
+  </label>
+  <small class="text-muted">Nur das iframe anzeigen – ohne Widget-Titel und Card.</small>
 }
 else if (Model.LegacyType == "notes" || Model.LegacyType == "postit")
 {

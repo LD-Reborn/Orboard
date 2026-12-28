@@ -54,6 +54,7 @@ public sealed class WidgetViewModel
     public WeatherWidgetViewModel? WeatherView { get; set; }
     public StrataWidgetViewModel? Strata { get; set; }
     public string GrafanaUrl { get; set; } = GrafanaWidgetSettings.DefaultUrl;
+    public bool GrafanaBorderless { get; set; }
     public object? Files { get; set; }
     public SystemWidgetViewModel? SystemStatus { get; set; }
     public CalendarEvent? Event { get; set; }
