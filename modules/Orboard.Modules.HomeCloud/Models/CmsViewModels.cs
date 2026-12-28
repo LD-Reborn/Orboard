@@ -68,6 +68,8 @@ public class HomeCloudNoteFolderEditViewModel
 public class HomeCloudPageViewModel
 {
     public HomeCloudPagePart Part { get; set; } = new();
+    public string ContentItemId { get; set; } = "";
+    public string PageTitle { get; set; } = "Homecloud";
     public string UserName { get; set; } = "";
     public IReadOnlyList<HomeCloudWidgetViewModel> Widgets { get; set; } = [];
     public string AntiForgeryToken { get; set; } = "";

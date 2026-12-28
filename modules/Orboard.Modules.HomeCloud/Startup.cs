@@ -11,6 +11,7 @@ using OrchardCore.Security.Permissions;
 using Orboard.Modules.HomeCloud.Data;
 using Orboard.Modules.HomeCloud.CmsMigrations;
 using Orboard.Modules.HomeCloud.Services;
+using Orboard.Modules.HomeCloud.Routing;
 
 namespace Orboard.Modules.HomeCloud;
 
@@ -22,6 +23,8 @@ public sealed class Startup : OrchardCore.Modules.StartupBase
         services.AddScoped<HomeCloudStore>();
         services.AddScoped<DashboardService>();
         services.AddScoped<WidgetRenderer>();
+        services.AddScoped<HomeCloudPageRenderer>();
+        services.AddTransient<HomeCloudAutorouteTransformer>();
         services.AddScoped<InternalLinkService>();
         services.AddScoped<NoteContentService>();
         services.AddScoped<PostitContentService>();
@@ -84,6 +87,7 @@ public sealed class Startup : OrchardCore.Modules.StartupBase
 
     public override void Configure(IApplicationBuilder builder, IEndpointRouteBuilder routes, IServiceProvider serviceProvider)
     {
+        routes.MapDynamicControllerRoute<HomeCloudAutorouteTransformer>("/{any}/{**slug}", state: null!, order: -1);
         routes.MapControllers();
         routes.MapAreaControllerRoute(
             name: "Home",

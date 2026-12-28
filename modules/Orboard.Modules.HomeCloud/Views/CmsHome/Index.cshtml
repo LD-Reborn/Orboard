@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Homecloud</title>
+  <title>@Model.PageTitle</title>
   <meta name="theme-color" content="#0d1930">
   <meta name="homecloud-csrf" content="@Model.AntiForgeryToken">
   <link rel="stylesheet" href="/homecloud/gridstack.min.css">
@@ -36,13 +36,13 @@
 </head>
 <body hx-headers='{"X-CSRF-Token": "@Model.AntiForgeryToken"}'>
 <header>
-  <strong>Homecloud</strong>
+  <strong>@Model.PageTitle</strong>
   <span class="header-username">@Model.UserName</span>
   <details class="header-menu">
     <summary class="header-menu-toggle" aria-label="Menü" aria-expanded="false">☰</summary>
     <nav class="header-menu-panel" aria-label="Seitenmenü">
       <ul class="header-menu-list">
-        <li><a class="header-menu-item" href="/Admin/Contents/ContentItems/@CmsContentMigrations.DefaultPageId/Edit">Seite bearbeiten</a></li>
+        <li><a class="header-menu-item" href="/Admin/Contents/ContentItems/@(string.IsNullOrWhiteSpace(Model.ContentItemId) ? CmsContentMigrations.DefaultPageId : Model.ContentItemId)/Edit">Seite bearbeiten</a></li>
         <li><a class="header-menu-item" href="/Admin/Assistant">KI-Einstellungen</a></li>
         <li>
           <form method="post" action="/logout">

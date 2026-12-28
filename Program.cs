@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.HttpOverrides;
 using OrchardCore.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -37,6 +38,13 @@ if (builder.Configuration.GetValue<bool>("Orboard:InsecureOidcCookies"))
 }
 
 var app = builder.Build();
+
+// nginx terminiert TLS auf demselben Host. Erst danach sind Scheme und Host für
+// OIDC-Callback-URLs und Secure-Cookies korrekt.
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+});
 
 if (!app.Environment.IsDevelopment())
 {

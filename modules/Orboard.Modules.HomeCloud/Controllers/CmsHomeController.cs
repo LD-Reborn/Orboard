@@ -9,7 +9,6 @@ using OrchardCore.Flows.Models;
 using OrchardCore.Title.Models;
 using Orboard.Modules.HomeCloud.ContentParts;
 using Orboard.Modules.HomeCloud.CmsMigrations;
-using Orboard.Modules.HomeCloud.Data;
 using Orboard.Modules.HomeCloud.Models;
 using Orboard.Modules.HomeCloud.Services;
 
@@ -19,9 +18,9 @@ namespace Orboard.Modules.HomeCloud.Controllers;
 [Authorize]
 public sealed class CmsHomeController(
     IContentManager contentManager,
+    IContentManagerSession contentManagerSession,
     IAuthorizationService authorizationService,
-    HomeCloudStore store,
-    WidgetRenderer renderer,
+    HomeCloudPageRenderer pageRenderer,
     IAntiforgery antiforgery,
     KnowledgeBaseSyncOutboxService outbox) : Controller
 {
@@ -33,7 +32,9 @@ public sealed class CmsHomeController(
     {
         var user = HomeCloudUser.Current(User);
         var isPreview = HttpContext.Features.Get<ContentPreviewFeature>()?.Previewing == true;
-        var page = await contentManager.GetAsync(CmsContentMigrations.DefaultPageId, VersionOptions.Published);
+        var page = isPreview && contentManagerSession.RecallVersionId(-1, out var previewPage)
+            ? previewPage
+            : await contentManager.GetAsync(CmsContentMigrations.DefaultPageId, VersionOptions.Published);
         if (page is null)
         {
             return NotFound();
@@ -45,7 +46,10 @@ public sealed class CmsHomeController(
             return Forbid();
         }
 
-        if (!await authorizationService.AuthorizeAsync(User, CommonPermissions.ViewContent, page))
+        var authorized = isPreview
+            ? await authorizationService.AuthorizeAsync(User, CommonPermissions.PreviewContent)
+            : await authorizationService.AuthorizeAsync(User, CommonPermissions.ViewContent, page);
+        if (!authorized)
         {
             return Forbid();
         }
@@ -55,12 +59,17 @@ public sealed class CmsHomeController(
             return NotFound();
         }
 
+        var pageTitle = page.TryGet<TitlePart>(out var titlePart) && !string.IsNullOrWhiteSpace(titlePart.Title)
+            ? titlePart.Title
+            : string.IsNullOrWhiteSpace(page.DisplayText) ? "Homecloud" : page.DisplayText;
         var pendingRemovals = await outbox.CountPendingRemovalsAsync(user.Id, HttpContext.RequestAborted);
-        var widgets = await BuildWidgetsAsync(flowPart, user, HttpContext.RequestAborted);
+        var widgets = await pageRenderer.BuildWidgetsAsync(flowPart, user, HttpContext.RequestAborted);
         var tokens = antiforgery.GetAndStoreTokens(HttpContext);
         return View("Index", new HomeCloudPageViewModel
         {
             Part = pagePart,
+            ContentItemId = page.ContentItemId,
+            PageTitle = isPreview ? pageTitle : "Homecloud",
             UserName = user.Name,
             Widgets = widgets,
             AntiForgeryToken = tokens.RequestToken ?? "",
@@ -69,90 +78,4 @@ public sealed class CmsHomeController(
                 : null,
         });
     }
-
-    private async Task<IReadOnlyList<HomeCloudWidgetViewModel>> BuildWidgetsAsync(
-        FlowPart flowPart, HomeCloudUserContext user, CancellationToken cancellationToken)
-    {
-        var widgets = new List<HomeCloudWidgetViewModel>();
-        // Spalten bilden eigene Grid-Bereiche und stehen vor freien Widgets.
-        // OrderBy ist stabil: Innerhalb beider Gruppen bleibt die CMS-Reihenfolge.
-        var orderedWidgets = flowPart.Widgets
-            .OrderBy(widget => widget.ContentType == CmsContentMigrations.ColumnContentTypeName ? 0 : 1);
-        foreach (var widget in orderedWidgets)
-        {
-            var size = widget.TryGet<FlowMetadata>(out var flowMetadata) ? flowMetadata.Size : 100;
-            if (widget.ContentType == CmsContentMigrations.ColumnContentTypeName)
-            {
-                widget.TryGet<HomeCloudColumnPart>(out var columnPart);
-                if (!widget.TryGet<FlowPart>(out var columnFlow))
-                {
-                    continue;
-                }
-
-                var children = await BuildWidgetsAsync(columnFlow, user, cancellationToken);
-                var title = widget.TryGet<TitlePart>(out var columnTitle) && !string.IsNullOrWhiteSpace(columnTitle.Title)
-                    ? columnTitle.Title
-                    : widget.DisplayText;
-                widgets.Add(new HomeCloudWidgetViewModel
-                {
-                    ContentItemId = widget.ContentItemId,
-                    IsColumn = true,
-                    Hidden = columnPart?.Hidden == true,
-                    Children = children,
-                    Widget = new WidgetViewModel
-                    {
-                        Title = title,
-                        Instance = new WidgetInstance { Type = "column" },
-                    },
-                    WidthColumns = HomeCloudWidgetViewModel.ColumnsForSize(size),
-                    Height = columnPart is { Height: > 0 } ? columnPart.Height : ColumnHeight(children),
-                });
-                continue;
-            }
-
-            if (!widget.TryGet<HomeCloudWidgetPart>(out var widgetPart))
-            {
-                continue;
-            }
-
-            var legacyType = CmsContentMigrations.LegacyTypeFor(widget.ContentType);
-            var instance = await store.GetAsync<WidgetInstance>(
-                widgetPart.LegacyWidgetId, user.Id, HomeCloudKinds.Widget, cancellationToken);
-            instance ??= new WidgetInstance
-            {
-                Id = widgetPart.LegacyWidgetId,
-                Type = legacyType,
-                Config = widgetPart.Config,
-                W = 12,
-                H = widgetPart.Height,
-            };
-            instance.Type = legacyType;
-            instance.Config = widgetPart.Config;
-
-            var rendered = await renderer.RenderAsync(instance, user,
-                edit: instance.Type is "notes" or "postit", cancellationToken, isCms: true);
-            rendered.CmsContentItemId = widget.ContentItemId;
-            if (widget.TryGet<TitlePart>(out var titlePart) && !string.IsNullOrWhiteSpace(titlePart.Title))
-            {
-                rendered.Title = titlePart.Title;
-            }
-            else
-            {
-                rendered.Title = widget.DisplayText;
-            }
-
-            widgets.Add(new HomeCloudWidgetViewModel
-            {
-                ContentItemId = widget.ContentItemId,
-                Part = widgetPart,
-                Widget = rendered,
-                WidthColumns = HomeCloudWidgetViewModel.ColumnsForSize(size),
-                Height = widgetPart.Height > 0 ? widgetPart.Height : 4,
-            });
-        }
-        return widgets;
-    }
-
-    private static int ColumnHeight(IReadOnlyList<HomeCloudWidgetViewModel> children) =>
-        children.Count == 0 ? 4 : Math.Max(4, children.Sum(child => child.Height));
 }
