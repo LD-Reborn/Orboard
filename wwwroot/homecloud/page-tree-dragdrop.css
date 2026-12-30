@@ -1,0 +1,39 @@
+/* Drag-and-drop im ContentTree. */
+.page-tree-picker-node.is-dragging,
+.page-nav-item.is-dragging {
+  opacity: 0.45;
+}
+
+.is-drop-target {
+  outline: 2px dashed var(--accent, #2d6cdf);
+  outline-offset: 2px;
+}
+
+.page-nav-item.is-drop-target[data-drop-placement="before"] > .page-nav-row {
+  box-shadow: inset 3px 0 0 var(--accent, #2d6cdf);
+}
+
+.page-nav-item.is-drop-target[data-drop-placement="after"] > .page-nav-row {
+  box-shadow: inset -3px 0 0 var(--accent, #2d6cdf);
+}
+
+.page-nav-list.is-drop-target {
+  outline-offset: 4px;
+}
+
+.page-tree-root-drop {
+  margin: 0.5rem 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px dashed var(--line, #d7dee8);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.page-tree-picker-status {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.page-tree-drag-error {
+  margin: 0.5rem 0;
+}

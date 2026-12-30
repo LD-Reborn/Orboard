@@ -1,0 +1,64 @@
+@model Orboard.Modules.HomeCloud.Models.PageTreeAdminViewModel
+<link rel="stylesheet" href="/homecloud/page-navigation.css" asp-append-version="true">
+<link rel="stylesheet" href="/homecloud/page-manager.css" asp-append-version="true">
+<link rel="stylesheet" href="/homecloud/page-tree-dragdrop.css" asp-append-version="true">
+<script src="/homecloud/page-manager.js" defer></script>
+<script src="/homecloud/page-tree-dragdrop.js" defer></script>
+<div class="page-tree-admin">
+  <h1>Seiten</h1>
+  @if (!string.IsNullOrWhiteSpace(Model.Error))
+  {
+    <p class="error" role="alert">@Model.Error</p>
+  }
+  @if (!string.IsNullOrWhiteSpace(Model.Success))
+  {
+    <p class="page-manager-success" role="status">@Model.Success</p>
+  }
+
+  <section class="page-manager-panel" aria-labelledby="page-tree-create-title">
+    <h2 id="page-tree-create-title">Seite oder Ordner anlegen</h2>
+    <form method="post" action="/Admin/Pages/create" class="page-manager-form">
+      @Html.AntiForgeryToken()
+      <label>Titel
+        <input name="title" class="form-control" required maxlength="200" autocomplete="off">
+      </label>
+      <label>Übergeordneter Ordner
+        <select name="parentContentItemId" class="form-control">
+          <option value="">Oberste Ebene</option>
+          @foreach (var choice in Model.ParentChoices)
+          {
+            <option value="@choice.ContentItemId">@choice.Title</option>
+          }
+        </select>
+      </label>
+      <label class="page-manager-check form-check">
+        <input type="checkbox" name="isFolder" value="true" class="form-check-input"> Als Ordner anlegen
+      </label>
+      <label class="page-manager-check form-check">
+        <input type="checkbox" name="publish" value="true" checked class="form-check-input"> Veröffentlichen
+      </label>
+      <button type="submit" class="btn btn-primary">Anlegen</button>
+    </form>
+  </section>
+
+  <section class="page-manager-panel" aria-labelledby="page-tree-list-title">
+    <h2 id="page-tree-list-title">Inhaltsbaum</h2>
+    <p class="text-muted">Ziehe eine Seite auf den linken oder rechten Rand eines Eintrags, um davor oder danach zu platzieren. Auf das Ordner-Symbol (oder mit Alt-Taste), um darin abzulegen.</p>
+    <nav class="page-navigation page-tree-admin-tree page-tree-view" aria-label="Seiten-ContentTree"
+         data-page-tree-admin data-csrf="@Model.AntiForgeryToken">
+      <partial name="PageNavigation" model="Model.Items" />
+    </nav>
+  </section>
+
+</div>
+
+<dialog id="page-delete-modal" class="page-delete-modal" aria-labelledby="page-delete-modal-title" aria-describedby="page-delete-modal-message">
+  <div class="page-delete-modal-card">
+    <h2 id="page-delete-modal-title">Seite oder Ordner löschen?</h2>
+    <p id="page-delete-modal-message"></p>
+    <div class="page-delete-modal-actions">
+      <button type="button" class="btn btn-secondary" data-page-delete-cancel>Abbrechen</button>
+      <button type="button" class="btn btn-danger page-manager-danger" data-page-delete-confirm>Löschen</button>
+    </div>
+  </div>
+</dialog>

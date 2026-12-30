@@ -1,0 +1,63 @@
+/* Tabs und ContentTree-Auswahl im Orchard-Page-Editor. */
+.page-editor-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+  border-bottom: 1px solid var(--line, #d7dee8);
+}
+
+.page-editor-tab {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.page-editor-tab.active {
+  border-bottom-color: var(--accent, #2d6cdf);
+  font-weight: 600;
+}
+
+.page-editor-tab-panel[hidden] {
+  display: none !important;
+}
+
+.page-editor-setting {
+  margin-bottom: 0.75rem;
+}
+
+.page-editor-check {
+  display: flex;
+  align-items: center;
+}
+
+.page-tree-picker {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line, #d7dee8);
+  border-radius: 0.5rem;
+}
+
+.page-tree-picker-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  list-style: none;
+}
+
+.page-tree-picker-list .page-tree-picker-list {
+  margin-top: 0.25rem;
+}
+
+.page-tree-picker-node {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0;
+  cursor: pointer;
+}
+
+.page-tree-picker-folder-icon {
+  flex: 0 0 auto;
+}

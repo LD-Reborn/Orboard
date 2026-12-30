@@ -241,7 +241,8 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         {
             if (instance.Type == "postit" && instance.Id > 0 && !string.IsNullOrWhiteSpace(cmsFolderId))
             {
-                var model = await GetCmsPostitEditorModelAsync(instance, user, edit: true, cancellationToken);
+                var model = await GetCmsPostitEditorModelAsync(instance, user, edit: true, cancellationToken,
+                    createNew: noteId == 0);
                 return model is null ? CmsNoteFolderConflict() : PartialView("Widgets/NoteForm", model);
             }
             return CmsNoteFolderRedirect(cmsFolderId);
@@ -1213,6 +1214,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         bool edit, CancellationToken cancellationToken)
     {
         var model = await widgetRenderer.RenderAsync(instance, user, edit, cancellationToken);
+        model.IsNewNote = instance.Type == "postit" && note.Id == 0;
         model.Note = note;
         model.NoteOwnTitle = NoteText.OwnTitle(note);
         model.NoteHtml = markdown.ToHtml(note.Body);
@@ -1261,18 +1263,20 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
         day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private async Task<WidgetViewModel?> GetCmsPostitEditorModelAsync(
-        WidgetInstance instance, HomeCloudUserContext user, bool edit, CancellationToken cancellationToken)
+        WidgetInstance instance, HomeCloudUserContext user, bool edit, CancellationToken cancellationToken,
+        bool createNew = false)
     {
         if (instance.Type != "postit")
         {
             return null;
         }
         var model = await widgetRenderer.RenderAsync(instance, user, edit, cancellationToken);
-        var note = await postitContent.GetEditorNoteAsync(instance, user, edit, null, cancellationToken);
+        var note = await postitContent.GetEditorNoteAsync(instance, user, edit, null, cancellationToken, createNew);
         if (note is null)
         {
             return null;
         }
+        model.IsNewNote = createNew;
         model.Note = note;
         model.NoteHtml = markdown.ToHtml(note.Body, makeTasksInteractive: false);
         model.ReturnUrl = Request.Path.Value ?? "/";
@@ -1284,7 +1288,7 @@ public sealed class HomeController(HomeCloudStore store, DashboardService dashbo
     {
         try
         {
-            var result = await postitContent.SaveAsync(instance, input, user, null, cancellationToken);
+            var result = await postitContent.SaveAsync(instance, input, user, null, cancellationToken, input.CreateNew);
             if (Request.Headers.ContainsKey("HX-Request") || Request.Headers.ContainsKey("X-Requested-With"))
             {
                 return Json(new { id = "", @base = result.BaseVersion });

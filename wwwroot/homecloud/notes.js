@@ -38,6 +38,10 @@
   // Schickt Werte an den Server und wirft einen Fehler mit lesbarem Text.
   async function send(card, method, path, values) {
     const body = new URLSearchParams({...values, base: card.dataset.base});
+    const createNewInput = card.querySelector('input[name="createNew"]');
+    if (createNewInput) body.set('createNew', createNewInput.value);
+    const noteIdInput = card.querySelector('input[name="noteId"]');
+    if (noteIdInput) body.set('noteId', noteIdInput.value);
     let res;
     try {
       res = await fetch(card.dataset.url + path, {
@@ -57,6 +61,8 @@
       card.dataset.base = base;
       const noteInput = card.querySelector('input[name="noteId"]');
       if (noteInput && id) noteInput.value = id;
+      const createNewInput = card.querySelector('input[name="createNew"]');
+      if (createNewInput && id) createNewInput.value = 'false';
       return;
     }
     const reason = {
@@ -167,11 +173,68 @@
     state.timer = setTimeout(() => flush(form), SAVE_DELAY);
   });
 
+  let deleteModal = null;
+  let pendingDelete = null;
+
+  function ensureDeleteModal() {
+    if (deleteModal?.isConnected) return deleteModal;
+    deleteModal = document.createElement('dialog');
+    deleteModal.id = 'note-delete-modal';
+    deleteModal.className = 'note-delete-modal';
+    deleteModal.setAttribute('aria-labelledby', 'note-delete-modal-title');
+    deleteModal.setAttribute('aria-describedby', 'note-delete-modal-message');
+    deleteModal.innerHTML = `
+      <div class="note-delete-modal-card">
+        <h2 id="note-delete-modal-title">Notiz löschen</h2>
+        <p id="note-delete-modal-message"></p>
+        <div class="note-delete-modal-actions">
+          <button type="button" data-delete-cancel>Abbrechen</button>
+          <button type="button" class="danger" data-delete-confirm>Löschen</button>
+        </div>
+      </div>`;
+    deleteModal.querySelector('[data-delete-cancel]').addEventListener('click', () => closeDeleteModal(false));
+    deleteModal.querySelector('[data-delete-confirm]').addEventListener('click', () => closeDeleteModal(true));
+    deleteModal.addEventListener('cancel', event => {
+      event.preventDefault();
+      closeDeleteModal(false);
+    });
+    deleteModal.addEventListener('click', event => {
+      if (event.target === deleteModal) closeDeleteModal(false);
+    });
+    document.body.appendChild(deleteModal);
+    return deleteModal;
+  }
+
+  function closeDeleteModal(confirmed) {
+    const pending = pendingDelete;
+    pendingDelete = null;
+    if (deleteModal?.open) deleteModal.close();
+    pending?.resolve(confirmed);
+  }
+
+  function confirmDelete(form) {
+    const modal = ensureDeleteModal();
+    if (pendingDelete) closeDeleteModal(false);
+    return new Promise(resolve => {
+      pendingDelete = { form, resolve };
+      const title = form.closest('li')?.querySelector('a[data-note-id]')?.textContent.trim();
+      modal.querySelector('#note-delete-modal-message').textContent = title
+        ? `Notiz „${title}“ wirklich löschen?`
+        : 'Notiz wirklich löschen?';
+      if (!modal.open) {
+        if (typeof modal.showModal === 'function') modal.showModal();
+        else modal.setAttribute('open', '');
+      }
+      modal.querySelector('[data-delete-cancel]')?.focus();
+    });
+  }
+
   document.addEventListener('submit', async (event) => {
     const form = event.target.closest('form[data-delete-note]');
     if (!form) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (!await confirmDelete(form)) return;
     const button = form.querySelector('button[type="submit"]');
     const card = form.closest('.note-card');
     if (button) button.disabled = true;
@@ -252,7 +315,17 @@
     const text = event.target.closest('.note-card > .markdown');
     if (!text || event.target.closest('a, input')) return;
     if (!getSelection().isCollapsed) return; // Text zum Kopieren markiert
-    text.parentElement.querySelector('[data-edit]').click();
+    const card = text.closest('.note-card');
+    const edit = card.querySelector('[data-edit]');
+    if (edit) {
+      edit.click();
+      return;
+    }
+    const editUrl = card.dataset.editUrl;
+    if (!editUrl) return;
+    void flush(card).then(ok => {
+      if (ok) htmx.ajax('GET', editUrl, {target: card, swap: 'outerHTML'});
+    });
   });
 
   document.addEventListener('change', (event) => {

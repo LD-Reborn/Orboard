@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using OrchardCore.Data;
 using OrchardCore.Data.Migration;
 using OrchardCore.Modules;
+using OrchardCore.Navigation;
 using OrchardCore.Security.Permissions;
 using Orboard.Modules.HomeCloud.Data;
 using Orboard.Modules.HomeCloud.CmsMigrations;
@@ -20,12 +21,14 @@ public sealed class Startup : OrchardCore.Modules.StartupBase
     public override void ConfigureServices(IServiceCollection services)
     {
         services.AddPermissionProvider<HomeCloudPermissionProvider>();
+        services.AddNavigationProvider<HomeCloudAdminMenu>();
         services.AddScoped<HomeCloudStore>();
         services.AddScoped<DashboardService>();
         services.AddScoped<WidgetRenderer>();
         services.AddScoped<HomeCloudPageRenderer>();
         services.AddTransient<HomeCloudAutorouteTransformer>();
         services.AddScoped<InternalLinkService>();
+        services.AddScoped<PageTreeService>();
         services.AddScoped<NoteContentService>();
         services.AddScoped<PostitContentService>();
         services.AddScoped<CmsNoteContentService>();

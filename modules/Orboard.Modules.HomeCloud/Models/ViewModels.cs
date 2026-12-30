@@ -13,6 +13,9 @@ public sealed class DashboardViewModel
     public string? Error { get; set; }
 }
 
+/// <summary>Ziel des Postit-Widgets, in dem eine Notiz aus der Liste geöffnet wird.</summary>
+public sealed record NoteWidgetTarget(long WidgetId, string? ContentItemId = null);
+
 public sealed class WidgetDefinition
 {
     public string Type { get; set; } = "";
@@ -35,6 +38,8 @@ public sealed class WidgetViewModel
     public string? FolderContentItemId { get; set; }
     public string? FolderVersion { get; set; }
     public bool HasCmsFolderBinding { get; set; }
+    public NoteWidgetTarget? PostitTarget { get; set; }
+    public bool IsNewNote { get; set; }
     public IReadOnlyList<Note> Notes { get; set; } = [];
     public IReadOnlyList<CmsNote> CmsNotes { get; set; } = [];
     public string? CmsNoteId { get; set; }
@@ -145,6 +150,7 @@ public sealed class NoteInput
     public string Body { get; set; } = "";
     public string Base { get; set; } = "";
     public bool Pinned { get; set; }
+    public bool CreateNew { get; set; }
 }
 
 public sealed class LinkInput

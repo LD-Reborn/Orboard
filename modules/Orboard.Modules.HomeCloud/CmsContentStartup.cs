@@ -27,6 +27,7 @@ public sealed class CmsContentStartup : StartupBase
         services.AddDataMigration<CmsNoteContentMigrations>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IModularTenantEvents, CmsMigrationRunner>());
         services.AddContentPart<HomeCloudPagePart>()
+            .AddHandler<HomeCloudPagePartHandler>()
             .UseDisplayDriver<HomeCloudPagePartDisplayDriver>();
         services.AddContentPart<HomeCloudWidgetPart>()
             .UseDisplayDriver<HomeCloudWidgetPartDisplayDriver>();

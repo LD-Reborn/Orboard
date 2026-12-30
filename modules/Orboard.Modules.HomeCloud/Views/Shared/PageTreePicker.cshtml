@@ -1,0 +1,23 @@
+@model Orboard.Modules.HomeCloud.Models.PageTreePickerModel
+<ul class="page-tree-picker-list" data-page-tree-picker>
+  @foreach (var item in Model.Items)
+  {
+    <li class="page-tree-picker-node"
+        data-content-item-id="@item.ContentItemId" data-base-version="@item.BaseVersion"
+        data-position="@item.Position" data-parent-content-item-id="@item.ParentContentItemId"
+        data-is-folder="@(item.IsFolder || item.Children.Count > 0 ? "true" : "false")" draggable="true">
+      <span class="page-tree-picker-title">@item.Title</span>
+      @if (item.IsFolder || item.Children.Count > 0)
+      {
+        <i class="fa-solid fa-folder page-tree-picker-folder-icon" data-drop-into="true" aria-hidden="true"></i>
+      }
+      @if (item.Children.Count > 0)
+      {
+        <partial name="PageTreePicker" model="new Orboard.Modules.HomeCloud.Models.PageTreePickerModel {
+          Items = item.Children,
+          SelectedParentId = Model.SelectedParentId
+        }" />
+      }
+    </li>
+  }
+</ul>

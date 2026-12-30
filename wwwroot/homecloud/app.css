@@ -864,6 +864,86 @@ header :is(button, .button, select) {
   font-size: 0.875rem;
 }
 
+/* Bearbeiten und Löschen bleiben eine gemeinsame Inline-Aktionsleiste.
+   Die allgemeine .notes-Button-Regel darf den Löschen-Knopf nicht über die
+   gesamte Listenzeile strecken. */
+.note-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.note-item-actions form {
+  display: contents;
+}
+
+.note-list .notes .note-item-actions > a,
+.note-list .notes .note-item-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  line-height: 1;
+}
+
+.note-item-actions .fa-solid,
+.note-card .actions .fa-solid {
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+/* Native, modal Löschbestätigung für Notizen. */
+.note-delete-modal {
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 35%);
+}
+
+.note-delete-modal::backdrop {
+  background: rgb(5 12 25 / 70%);
+  backdrop-filter: blur(2px);
+}
+
+.note-delete-modal-card {
+  padding: 1.5rem;
+}
+
+.note-delete-modal-card h2 {
+  margin: 0 0 0.75rem;
+}
+
+.note-delete-modal-card p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.note-delete-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.note-delete-modal-actions button {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.9rem;
+}
+
+.note-delete-modal-actions [data-delete-confirm] {
+  background: var(--error);
+  color: #fff;
+}
+
 /* Post-it: gezeichneter Zettel über das ganze Widget. Die Ecken der Zeichnung
    (Klebestreifen, Eselsohr) behalten ihre Größe, nur die Kanten dehnen sich.
    Die Farben gelten auch für alles, was im Zettel steht. */
@@ -897,6 +977,12 @@ header :is(button, .button, select) {
   font-family: Kalam, cursive;
   font-size: 1.2rem;
   line-height: 1.45;
+}
+
+.postit-edit-hint {
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .note-card .actions {

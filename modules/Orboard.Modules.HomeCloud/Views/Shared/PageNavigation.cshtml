@@ -1,0 +1,44 @@
+@model IReadOnlyList<Orboard.Modules.HomeCloud.Models.PageNavigationItem>
+@{
+  var isAdmin = Context.Request.Path.StartsWithSegments("/Admin");
+}
+<ul class="page-nav-list">
+  @foreach (var item in Model)
+  {
+    <li class="page-nav-item @(item.IsFolder ? "page-nav-folder" : "page-nav-page")"
+        data-content-item-id="@item.ContentItemId" data-base-version="@item.BaseVersion"
+        data-position="@item.Position" data-parent-content-item-id="@item.ParentContentItemId"
+        data-is-folder="@(item.IsFolder || item.Children.Count > 0 ? "true" : "false")" draggable="true">
+      <div class="page-nav-row">
+        @if (!string.IsNullOrWhiteSpace(item.Url))
+        {
+          <a class="page-nav-link" href="@item.Url">
+            <span>@item.Title</span>
+            @if (item.IsFolder && !isAdmin)
+            {
+              <i class="fa-solid fa-chevron-down page-nav-folder-icon" aria-hidden="true"></i>
+            }
+          </a>
+        }
+        else
+        {
+          <span class="page-nav-link page-nav-untitled">
+            <span>@item.Title</span>
+            @if (item.IsFolder && !isAdmin)
+            {
+              <i class="fa-solid fa-chevron-down page-nav-folder-icon" aria-hidden="true"></i>
+            }
+          </span>
+        }
+        @if (item.IsFolder && isAdmin)
+        {
+          <i class="fa-solid fa-folder page-nav-folder-icon" data-drop-into="true" aria-hidden="true"></i>
+        }
+      </div>
+      @if (item.Children.Count > 0)
+      {
+        <partial name="PageNavigation" model="item.Children" />
+      }
+    </li>
+  }
+</ul>

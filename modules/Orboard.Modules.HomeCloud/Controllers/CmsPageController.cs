@@ -17,7 +17,8 @@ public sealed class CmsPageController(
     IAuthorizationService authorizationService,
     HomeCloudPageRenderer pageRenderer,
     IAntiforgery antiforgery,
-    KnowledgeBaseSyncOutboxService outbox) : Controller
+    KnowledgeBaseSyncOutboxService outbox,
+    PageTreeService pageTree) : Controller
 {
     public async Task<IActionResult> Display(
         string contentItemId, string? jsonPath, CancellationToken cancellationToken)
@@ -53,6 +54,9 @@ public sealed class CmsPageController(
             PageTitle = pageTitle,
             UserName = user.Name,
             Widgets = widgets,
+            NavItems = await pageTree.GetNavigationAsync(User, cancellationToken),
+            CanManagePages = User.Identity?.IsAuthenticated == true &&
+                await pageTree.CanManageAnyAsync(User, cancellationToken),
             AntiForgeryToken = tokens.RequestToken ?? "",
             Error = pendingRemovals > 0
                 ? $"{pendingRemovals} KB-Bereinigungen sind noch ausstehend oder fehlgeschlagen."

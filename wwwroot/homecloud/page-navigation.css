@@ -1,0 +1,124 @@
+/* Hierarchische Front-End-Navigation. */
+.header-with-navigation strong {
+  margin-right: 0;
+}
+
+.header-with-navigation .page-navigation {
+  display: inline-flex;
+  align-items: center;
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+}
+
+.header-with-navigation .page-navigation > .page-nav-list {
+  flex-wrap: nowrap;
+}
+
+.page-navigation {
+  padding: 0.5rem 1.25rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.page-navigation > .page-nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-nav-item {
+  position: relative;
+}
+
+.page-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.page-nav-link {
+  display: inline-block;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.5rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.page-nav-link:hover,
+.page-nav-link:focus-visible {
+  background: var(--raised);
+  color: var(--accent);
+}
+
+.page-nav-folder-icon {
+  color: inherit;
+  font-size: 0.8rem;
+}
+
+.page-nav-link:hover .page-nav-folder-icon,
+.page-nav-link:focus-visible .page-nav-folder-icon {
+  color: var(--accent);
+}
+
+.page-nav-item > .page-nav-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1000;
+  display: none;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 12rem;
+  margin: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: #12213c;
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 35%);
+  list-style: none;
+}
+
+.page-nav-item:hover > .page-nav-list,
+.page-nav-item:focus-within > .page-nav-list {
+  display: flex;
+}
+
+@media (max-width: 48rem) {
+  .page-nav-item > .page-nav-list {
+    position: static;
+    display: flex;
+    min-width: 0;
+    padding: 0 0 0 1rem;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+
+/* Ab Tiefe 2 öffnet das Untermenü nach rechts, statt das nächste Element zu überdecken. */
+.page-nav-item .page-nav-item > .page-nav-list {
+  top: 0;
+  left: 100%;
+}
+
+/* Der Admin-ContentTree ist eine dauerhaft sichtbare Baumansicht. */
+.page-tree-view > .page-nav-list {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+.page-tree-view .page-nav-item > .page-nav-list {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 1rem;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}

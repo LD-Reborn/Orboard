@@ -1,3 +1,6 @@
 @{
-    Layout = null;
+    if (!Context.Request.Path.StartsWithSegments("/Admin"))
+    {
+        Layout = null;
+    }
 }

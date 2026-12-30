@@ -30,6 +30,7 @@ public sealed class CmsNotesController(
         }
         var model = await renderer.RenderAsync(instance, user, edit: true, cancellationToken, isCms: true);
         model.ReturnUrl = Request.Path.Value ?? "/home";
+        await SetPostitTargetAsync(model, cancellationToken);
         return PartialView("Widgets/Widget", model);
     }
 
@@ -190,6 +191,31 @@ public sealed class CmsNotesController(
 
     private string NormalizeReturnUrl(string? value) =>
         !string.IsNullOrWhiteSpace(value) && Url.IsLocalUrl(value) ? value : "/home";
+
+    private async Task SetPostitTargetAsync(WidgetViewModel model, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(model.FolderContentItemId))
+        {
+            return;
+        }
+        var page = await contentManager.GetAsync(CmsContentMigrations.DefaultPageId, VersionOptions.Published);
+        if (page is null || !page.TryGet<FlowPart>(out var flowPart))
+        {
+            return;
+        }
+        foreach (var widget in FindWidgets(flowPart))
+        {
+            if (!string.Equals(widget.ContentType, "HomeCloudPostitWidget", StringComparison.Ordinal) ||
+                !widget.TryGet<HomeCloudWidgetPart>(out var part) ||
+                !string.Equals(NoteWidgetSettings.ReadContentItemId(part.Config), model.FolderContentItemId,
+                    StringComparison.Ordinal))
+            {
+                continue;
+            }
+            model.PostitTarget = new NoteWidgetTarget(part.LegacyWidgetId, widget.ContentItemId);
+            return;
+        }
+    }
 
     private async Task<WidgetInstance?> FindWidgetAsync(
         string folderContentItemId, HomeCloudUserContext user, CancellationToken cancellationToken)

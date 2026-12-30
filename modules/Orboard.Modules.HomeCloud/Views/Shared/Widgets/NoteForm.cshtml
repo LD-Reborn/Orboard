@@ -2,6 +2,7 @@
 @{
   var note = Model.Note ?? new Orboard.Modules.HomeCloud.Models.Note();
   var postit = Model.Instance.Type == "postit";
+  var isNewPostit = postit && Model.IsNewNote;
   var isCmsPostit = postit && Model.HasCmsFolderBinding && !string.IsNullOrWhiteSpace(Model.CmsContentItemId);
   var isCmsNotes = !postit && !string.IsNullOrWhiteSpace(Model.FolderContentItemId);
   var notePath = isCmsPostit
@@ -39,6 +40,10 @@
   data-folder="@note.Folder" data-folder-content-item-id="@Model.FolderContentItemId"
   data-cms-content-item-id="@Model.CmsContentItemId" data-widget-id="@Model.Instance.Id">
   @Html.AntiForgeryToken()
+  @if (isNewPostit)
+  {
+    <input type="hidden" name="createNew" value="true">
+  }
   @if (note.Id != 0 || !string.IsNullOrWhiteSpace(Model.CmsNoteId))
   {
     <input type="hidden" name="_method" value="PUT">

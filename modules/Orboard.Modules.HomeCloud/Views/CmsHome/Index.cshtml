@@ -10,6 +10,7 @@
   <meta name="homecloud-csrf" content="@Model.AntiForgeryToken">
   <link rel="stylesheet" href="/homecloud/gridstack.min.css">
   <link rel="stylesheet" href="/homecloud/app.css" asp-append-version="true">
+  <link rel="stylesheet" href="/homecloud/page-navigation.css" asp-append-version="true">
   <link rel="stylesheet" href="/homecloud/fontawesome/css/all.min.css">
   <style>
     .cms-widget { grid-column: span var(--w); grid-row: span var(--h); }
@@ -35,13 +36,20 @@
   <script src="/homecloud/calendar.js" defer></script>
 </head>
 <body hx-headers='{"X-CSRF-Token": "@Model.AntiForgeryToken"}'>
-<header>
+<header class="header-with-navigation">
   <strong>@Model.PageTitle</strong>
+  <nav class="page-navigation" aria-label="Seitennavigation">
+    <partial name="PageNavigation" model="Model.NavItems" />
+  </nav>
   <span class="header-username">@Model.UserName</span>
   <details class="header-menu">
     <summary class="header-menu-toggle" aria-label="Menü" aria-expanded="false">☰</summary>
     <nav class="header-menu-panel" aria-label="Seitenmenü">
       <ul class="header-menu-list">
+        @if (Model.CanManagePages)
+        {
+          <li><a class="header-menu-item" href="/Admin/Pages">Seiten verwalten</a></li>
+        }
         <li><a class="header-menu-item" href="/Admin/Contents/ContentItems/@(string.IsNullOrWhiteSpace(Model.ContentItemId) ? CmsContentMigrations.DefaultPageId : Model.ContentItemId)/Edit">Seite bearbeiten</a></li>
         <li><a class="header-menu-item" href="/Admin/Assistant">KI-Einstellungen</a></li>
         <li>

@@ -5,6 +5,7 @@
   var cmsPostit = postit && cmsFolder;
   var note = Model.Note ?? new Orboard.Modules.HomeCloud.Models.Note { Title = "Postit", Folder = Model.Folder };
   var notePath = $"{Model.Path}/{(postit ? "postit" : "notes")}";
+  var postitEditUrl = $"{notePath}/{note.Id}/edit";
   var returnUrl = Context.Request.Path.Value ?? "/home";
   var cardId = $"note-card-{Model.Instance.Id}";
   var selfUrl = $"/w/{Model.Instance.Id}";
@@ -44,10 +45,15 @@
   {
     editUrl += $"&noteId={Uri.EscapeDataString(Model.CmsNoteId)}";
   }
+  if (Model.PostitNote is null && !string.IsNullOrWhiteSpace(Model.CmsContentItemId))
+  {
+    editUrl += "&createNew=true";
+  }
   <div id="@cardId" class="postit note-card" data-folder="@Model.Folder"
        data-folder-content-item-id="@Model.FolderContentItemId" data-cms-binding="true"
        data-self="@selfUrl" data-url="@selfUrl" data-widget-id="@Model.Instance.Id"
-       data-cms-content-item-id="@Model.CmsContentItemId" data-target-id="@cardId">
+       data-cms-content-item-id="@Model.CmsContentItemId" data-target-id="@cardId"
+       data-edit-url="@(Model.Edit && !string.IsNullOrWhiteSpace(Model.FolderContentItemId) ? editUrl : "")">
     <h3>@(Model.PostitNote is null || string.IsNullOrWhiteSpace(Model.PostitNote.Title) ? "Postit" : Model.PostitNote.Title)</h3>
     @if (Model.PostitNote is not null && !string.IsNullOrWhiteSpace(Model.PostitNote.Html))
     {
@@ -56,7 +62,8 @@
     @if (Model.Edit && !string.IsNullOrWhiteSpace(Model.FolderContentItemId))
     {
       <div class="actions">
-        <a data-edit href="@editUrl" hx-get="@editUrl" hx-target="#@cardId" hx-swap="outerHTML">@(Model.PostitNote is null ? "Neue Notiz" : "Bearbeiten")</a>
+        <a data-edit href="@editUrl" hx-get="@editUrl" hx-target="#@cardId" hx-swap="outerHTML"
+           class="postit-edit-hint">Zum Bearbeiten hier klicken</a>
       </div>
     }
   </div>
@@ -66,14 +73,16 @@ else if (postit)
   <div id="note-card-@Model.Instance.Id" class="postit note-card" hx-target="#note-card-@Model.Instance.Id"
        hx-swap="outerHTML" data-self="@selfUrl" data-url="@notePath" data-note="@note.Id" data-base="@note.BaseVersion"
        data-folder="@Model.Folder" data-folder-content-item-id="@Model.FolderContentItemId"
-       data-cms-binding="@(Model.HasCmsFolderBinding ? "true" : "false")" data-widget-id="@Model.Instance.Id">
+       data-cms-binding="@(Model.HasCmsFolderBinding ? "true" : "false")" data-widget-id="@Model.Instance.Id"
+       data-edit-url="@((Model.Edit || note.Id != 0) ? postitEditUrl : "")">
     <h3>@note.Title</h3>
     <div class="markdown">@Html.Raw(Model.NoteHtml ?? "")</div>
     <div class="actions">
       @if (Model.Edit || note.Id != 0)
       {
-        <a data-edit href="@notePath/@note.Id/edit" hx-get="@notePath/@note.Id/edit"
-           hx-target="#note-card-@Model.Instance.Id" hx-swap="outerHTML">Bearbeiten</a>
+        <a data-edit href="@postitEditUrl" hx-get="@postitEditUrl"
+           hx-target="#note-card-@Model.Instance.Id" hx-swap="outerHTML"
+           class="postit-edit-hint">Zum Bearbeiten hier klicken</a>
       }
       <span class="save-state" role="status"></span>
     </div>
@@ -85,31 +94,53 @@ else if (cmsFolder)
        data-folder-content-item-id="@Model.FolderContentItemId" data-self="@selfUrl">
     @if (Model.Edit && !string.IsNullOrWhiteSpace(Model.FolderContentItemId))
     {
+      var newPostitContentItemId = Model.PostitTarget?.ContentItemId;
+      var hasNewPostitTarget = !string.IsNullOrWhiteSpace(newPostitContentItemId);
+      var newNoteUrl = hasNewPostitTarget
+          ? $"/cms-postit/{newPostitContentItemId}/edit?createNew=true&returnUrl={Uri.EscapeDataString(returnUrl)}"
+          : $"/cms-notes/{Model.FolderContentItemId}/new?returnUrl={Uri.EscapeDataString(returnUrl)}";
+      var newNoteTarget = hasNewPostitTarget ? $"postit-cms-{newPostitContentItemId}" : cardId;
       <div class="actions">
-        <a href="/cms-notes/@Model.FolderContentItemId/new?returnUrl=@Uri.EscapeDataString(returnUrl)"
-           hx-get="/cms-notes/@Model.FolderContentItemId/new?returnUrl=@Uri.EscapeDataString(returnUrl)"
-           hx-target="#@cardId" hx-swap="outerHTML">+ Neue Notiz</a>
+        <a href="@newNoteUrl" hx-get="@newNoteUrl" hx-target="#@newNoteTarget" hx-swap="outerHTML">+ Neue Notiz</a>
       </div>
     }
     <ul class="notes">
       @foreach (var item in Model.CmsNotes)
       {
         var editUrl = $"/cms-notes/@Model.FolderContentItemId/@item.ContentItemId/edit?returnUrl=@Uri.EscapeDataString(returnUrl)";
+        var postitContentItemId = Model.PostitTarget?.ContentItemId;
+        var hasPostitTarget = !string.IsNullOrWhiteSpace(postitContentItemId);
+        var openUrl = hasPostitTarget
+            ? $"/cms-postit/{postitContentItemId}?noteId={Uri.EscapeDataString(item.ContentItemId)}"
+            : editUrl;
+        var openTarget = hasPostitTarget ? $"postit-cms-{postitContentItemId}" : cardId;
+        var editPostitUrl = hasPostitTarget
+            ? $"/cms-postit/{postitContentItemId}/edit?noteId={Uri.EscapeDataString(item.ContentItemId)}&returnUrl={Uri.EscapeDataString(returnUrl)}"
+            : editUrl;
         <li>
-          <a href="@editUrl" hx-get="@editUrl" hx-target="#@cardId" hx-swap="outerHTML"
+          <a href="@openUrl" hx-get="@openUrl" hx-target="#@openTarget" hx-swap="outerHTML"
              data-note-id="@item.ContentItemId" data-folder="@Model.Folder"
-             data-folder-content-item-id="@Model.FolderContentItemId" data-cms-binding="true" data-edit>
+             data-folder-content-item-id="@Model.FolderContentItemId" data-cms-binding="true">
             @(string.IsNullOrWhiteSpace(item.Title) ? "Leere Notiz" : item.Title)
           </a>
           @if (Model.Edit && !string.IsNullOrWhiteSpace(Model.FolderContentItemId))
           {
-            <form method="post" action="/cms-notes/@Model.FolderContentItemId/@item.ContentItemId/delete" style="display:inline"
-                  data-delete-note data-cms-notes data-note-id="@item.ContentItemId">
-              @Html.AntiForgeryToken()
-              <input type="hidden" name="base" value="@Model.FolderVersion">
-              <input type="hidden" name="returnUrl" value="@returnUrl">
-              <button type="submit">Löschen</button>
-            </form>
+            <div class="note-item-actions">
+              <a data-edit href="@editPostitUrl" hx-get="@editPostitUrl" hx-target="#@openTarget" hx-swap="outerHTML"
+                 aria-label="Bearbeiten" title="Bearbeiten">
+                <i class="fa-solid fa-pen" aria-hidden="true"></i>
+              </a>
+              <form method="post" action="/cms-notes/@Model.FolderContentItemId/@item.ContentItemId/delete"
+                    data-delete-note data-cms-notes data-note-id="@item.ContentItemId"
+                    data-confirm="Notiz wirklich löschen?">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="base" value="@Model.FolderVersion">
+                <input type="hidden" name="returnUrl" value="@returnUrl">
+                <button type="submit" aria-label="Notiz löschen" title="Notiz löschen">
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+              </form>
+            </div>
           }
         </li>
       }
@@ -126,26 +157,47 @@ else
        hx-swap="outerHTML" data-self="@selfUrl" data-folder="@Model.Folder">
     @if (Model.Edit)
     {
-      <div class="actions"><a href="@Model.Path/notes/new" hx-get="@Model.Path/notes/new"
-           hx-target="#note-card-@Model.Instance.Id" hx-swap="outerHTML">+ Neue Notiz</a></div>
+      var newPostitWidgetId = Model.PostitTarget?.WidgetId;
+      var hasNewPostitTarget = Model.PostitTarget is { WidgetId: > 0, ContentItemId: null };
+      var newNoteUrl = hasNewPostitTarget
+          ? $"/w/{newPostitWidgetId}/postit/0/edit"
+          : $"{Model.Path}/notes/new";
+      var newNoteTarget = hasNewPostitTarget ? $"note-card-{newPostitWidgetId}" : $"note-card-{Model.Instance.Id}";
+      <div class="actions"><a href="@newNoteUrl" hx-get="@newNoteUrl"
+           hx-target="#@newNoteTarget" hx-swap="outerHTML">+ Neue Notiz</a></div>
     }
     <ul class="notes">
       @foreach (var item in Model.Notes.OrderByDescending(n => n.Pinned).ThenByDescending(n => n.UpdatedAt))
       {
+        var postitWidgetId = Model.PostitTarget?.WidgetId;
+        var hasPostitTarget = Model.PostitTarget is { WidgetId: > 0, ContentItemId: null };
+        var openUrl = hasPostitTarget
+            ? $"/w/{postitWidgetId}/postit/{item.Id}"
+            : $"{Model.Path}/notes/{item.Id}";
+        var openTarget = hasPostitTarget ? $"note-card-{postitWidgetId}" : $"note-card-{Model.Instance.Id}";
+        var editUrl = hasPostitTarget
+            ? $"/w/{postitWidgetId}/postit/{item.Id}/edit"
+            : $"{Model.Path}/notes/{item.Id}/edit";
         <li>
-          <a href="@Model.Path/notes/@item.Id" hx-get="@Model.Path/notes/@item.Id"
-             hx-target="#note-card-@Model.Instance.Id" hx-swap="outerHTML"
+          <a href="@openUrl" hx-get="@openUrl" hx-target="#@openTarget" hx-swap="outerHTML"
              data-note-id="@item.Id" data-folder="@item.Folder">@(string.IsNullOrWhiteSpace(item.Title) ? "Leere Notiz" : item.Title)</a>
           <time datetime="@item.UpdatedAt.ToString("O")">@item.UpdatedAt.LocalDateTime.ToString("dd.MM.yyyy HH:mm")</time>
           @if (Model.Edit)
           {
-            <a href="@Model.Path/notes/@item.Id/edit" hx-get="@Model.Path/notes/@item.Id/edit"
-               hx-target="#note-card-@Model.Instance.Id" hx-swap="outerHTML">Bearbeiten</a>
-            <form method="post" action="@Model.Path/notes/@item.Id/delete" style="display:inline"
-                  data-delete-note data-note-id="@item.Id" data-widget-id="@Model.Instance.Id">
-              @Html.AntiForgeryToken()
-              <button type="submit">Löschen</button>
-            </form>
+            <div class="note-item-actions">
+              <a data-edit href="@editUrl" hx-get="@editUrl" hx-target="#@openTarget" hx-swap="outerHTML"
+                 aria-label="Bearbeiten" title="Bearbeiten">
+                <i class="fa-solid fa-pen" aria-hidden="true"></i>
+              </a>
+              <form method="post" action="@Model.Path/notes/@item.Id/delete"
+                    data-delete-note data-note-id="@item.Id" data-widget-id="@Model.Instance.Id"
+                    data-confirm="Notiz wirklich löschen?">
+                @Html.AntiForgeryToken()
+                <button type="submit" aria-label="Notiz löschen" title="Notiz löschen">
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+              </form>
+            </div>
           }
         </li>
       }

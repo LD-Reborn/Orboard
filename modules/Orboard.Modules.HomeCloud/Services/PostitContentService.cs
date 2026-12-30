@@ -24,7 +24,8 @@ public sealed class PostitContentService(
 {
     public async Task<Note?> GetEditorNoteAsync(
         WidgetInstance instance, HomeCloudUserContext user, bool requireEdit,
-        string? noteContentItemId, CancellationToken cancellationToken = default)
+        string? noteContentItemId, CancellationToken cancellationToken = default,
+        bool createNew = false)
     {
         if (instance.Type != "postit")
         {
@@ -37,10 +38,12 @@ public sealed class PostitContentService(
         }
         var folderName = NoteContentService.GetFolderName(folder);
         var notes = await noteContent.ListNotesAsync(folder, user.Id, cancellationToken);
-        var current = string.IsNullOrWhiteSpace(noteContentItemId)
-            ? notes.OrderByDescending(note => note.UpdatedAt).FirstOrDefault()
-            : notes.FirstOrDefault(note => note.ContentItemId == noteContentItemId);
-        if (current is null && !string.IsNullOrWhiteSpace(noteContentItemId))
+        var current = createNew
+            ? null
+            : string.IsNullOrWhiteSpace(noteContentItemId)
+                ? notes.OrderByDescending(note => note.UpdatedAt).FirstOrDefault()
+                : notes.FirstOrDefault(note => note.ContentItemId == noteContentItemId);
+        if (!createNew && current is null && !string.IsNullOrWhiteSpace(noteContentItemId))
         {
             return null;
         }
@@ -66,7 +69,8 @@ public sealed class PostitContentService(
 
     public async Task<PostitSaveResult> SaveAsync(
         WidgetInstance instance, NoteInput input, HomeCloudUserContext user,
-        string? noteContentItemId, CancellationToken cancellationToken = default)
+        string? noteContentItemId, CancellationToken cancellationToken = default,
+        bool createNew = false)
     {
         if (instance.Type != "postit")
         {
@@ -108,10 +112,13 @@ public sealed class PostitContentService(
             throw new InvalidOperationException("Dem Postit-Ordner fehlt das BagPart.");
         }
         var notes = await noteContent.ListNotesAsync(folder, user.Id, cancellationToken);
-        var currentView = string.IsNullOrWhiteSpace(noteContentItemId)
-            ? notes.OrderByDescending(note => note.UpdatedAt).FirstOrDefault()
-            : notes.FirstOrDefault(note => note.ContentItemId == noteContentItemId);
-        if (currentView is null && !string.IsNullOrWhiteSpace(noteContentItemId))
+        var create = createNew && string.IsNullOrWhiteSpace(noteContentItemId);
+        var currentView = create
+            ? null
+            : string.IsNullOrWhiteSpace(noteContentItemId)
+                ? notes.OrderByDescending(note => note.UpdatedAt).FirstOrDefault()
+                : notes.FirstOrDefault(note => note.ContentItemId == noteContentItemId);
+        if (!create && currentView is null && !string.IsNullOrWhiteSpace(noteContentItemId))
         {
             throw new InvalidOperationException("Die Postit-Notiz wurde nicht gefunden.");
         }

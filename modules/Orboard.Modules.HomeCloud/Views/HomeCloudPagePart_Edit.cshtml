@@ -1,0 +1,33 @@
+@model Orboard.Modules.HomeCloud.Models.HomeCloudPageEditViewModel
+<link rel="stylesheet" href="/homecloud/page-navigation.css" asp-append-version="true">
+<link rel="stylesheet" href="/homecloud/page-manager.css" asp-append-version="true">
+<link rel="stylesheet" href="/homecloud/page-tree-dragdrop.css" asp-append-version="true">
+<link rel="stylesheet" href="/homecloud/page-editor-tabs.css" asp-append-version="true">
+<script src="/homecloud/page-editor-tabs.js" defer></script>
+<script src="/homecloud/page-tree-dragdrop.js" defer></script>
+<div class="ocat-wrapper content-part-wrapper content-part-wrapper-homecloud-page-part" data-page-settings data-page-id="@Model.ContentItemId">
+  <div class="ocat-label">Seitenhierarchie</div>
+  <div class="ocat-end">
+    <input type="hidden" name="HomeCloudPagePart.CachedPath" value="@Model.Part.CachedPath">
+    <input type="hidden" name="HomeCloudPagePart.Level" value="@Model.Part.Level">
+    <input type="hidden" name="HomeCloudPagePart.Position" value="@Model.Position" data-page-position-input>
+    <div class="page-editor-setting page-editor-check">
+      <label for="HomeCloudPagePart_IsFolder">
+        <input id="HomeCloudPagePart_IsFolder" type="checkbox" name="HomeCloudPagePart.IsFolder" value="true"
+               checked="@Model.IsFolder"> Als Ordner behandeln
+      </label>
+    </div>
+    <section class="page-manager-panel" aria-labelledby="page-editor-tree-title">
+      <h2 id="page-editor-tree-title">Inhaltsbaum</h2>
+      <p class="text-muted">Ziehe eine Seite auf den linken oder rechten Rand eines Eintrags, um davor oder danach zu platzieren. Auf das Ordner-Symbol (oder mit Alt-Taste), um darin abzulegen.</p>
+      <input type="hidden" name="HomeCloudPagePart.ParentContentItemId" value="@Model.Tree.SelectedParentId"
+             data-page-parent-input>
+      <input type="hidden" name="PageTreePlacement" value="false" data-page-placement-input>
+      <nav class="page-navigation page-tree-admin-tree page-tree-view" aria-label="Seiten-ContentTree">
+        <partial name="PageNavigation" model="Model.Tree.Items" />
+      </nav>
+      <p class="page-tree-picker-status" data-page-tree-status>Die Platzierung wird beim Speichern übernommen.</p>
+      <p><a href="/Admin/Pages">Inhaltsbaum in der Administration öffnen</a></p>
+    </section>
+  </div>
+</div>

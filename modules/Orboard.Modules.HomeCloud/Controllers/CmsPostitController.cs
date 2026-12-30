@@ -45,7 +45,8 @@ public sealed class CmsPostitController(
 
     [HttpGet("/cms-postit/{contentItemId}/edit")]
     public async Task<IActionResult> Edit(
-        string contentItemId, string? noteId, string? returnUrl, CancellationToken cancellationToken)
+        string contentItemId, string? noteId, string? returnUrl, CancellationToken cancellationToken,
+        bool createNew = false)
     {
         var user = HomeCloudUser.Current(User);
         var widget = await FindWidgetAsync(contentItemId, user, cancellationToken);
@@ -54,7 +55,7 @@ public sealed class CmsPostitController(
             return NotFound();
         }
         var note = await postitContent.GetEditorNoteAsync(widget.Value.Instance, user, requireEdit: true,
-            noteId, cancellationToken);
+            noteId, cancellationToken, createNew);
         if (note is null)
         {
             return Conflict("Der Postit-Ordner ist nicht verfügbar.");
@@ -62,7 +63,8 @@ public sealed class CmsPostitController(
 
         var model = await renderer.RenderAsync(widget.Value.Instance, user, edit: true, cancellationToken, isCms: true);
         model.CmsContentItemId = contentItemId;
-        model.CmsNoteId = noteId;
+        model.CmsNoteId = createNew ? null : noteId;
+        model.IsNewNote = createNew;
         model.ReturnUrl = NormalizeReturnUrl(returnUrl);
         model.Note = note;
         model.NoteHtml = markdown.ToHtml(note.Body, makeTasksInteractive: false);
@@ -86,7 +88,8 @@ public sealed class CmsPostitController(
         }
         try
         {
-            var result = await postitContent.SaveAsync(widget.Value.Instance, input, user, noteId, cancellationToken);
+            var result = await postitContent.SaveAsync(widget.Value.Instance, input, user, noteId, cancellationToken,
+                input.CreateNew);
             if (Request.Headers.ContainsKey("HX-Request") || Request.Headers.ContainsKey("X-Requested-With"))
             {
                 return Json(new { id = result.ContentItemId, @base = result.BaseVersion });

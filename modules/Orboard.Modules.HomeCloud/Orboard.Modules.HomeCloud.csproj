@@ -21,6 +21,8 @@
     <PackageReference Include="OrchardCore.Markdown" Version="3.0.1" />
     <PackageReference Include="OrchardCore.ContentPreview" Version="3.0.1" />
     <PackageReference Include="OrchardCore.Autoroute" Version="3.0.1" />
+    <PackageReference Include="OrchardCore.Admin" Version="3.0.1" />
+    <PackageReference Include="OrchardCore.Navigation.Core" Version="3.0.1" />
     <PackageReference Include="OrchardCore.Flows" Version="3.0.1" />
     <PackageReference Include="OrchardCore.DisplayManagement" Version="3.0.1" />
     <PackageReference Include="OrchardCore.Users.Abstractions" Version="3.0.1" />

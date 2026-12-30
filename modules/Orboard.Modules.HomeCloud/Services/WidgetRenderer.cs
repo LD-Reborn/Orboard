@@ -40,6 +40,13 @@ public sealed class WidgetRenderer(
             var folder = NoteWidgetSettings.ReadFolder(instance.Config);
             var hasCmsBinding = NoteWidgetSettings.HasContentItemId(instance.Config);
             model.HasCmsFolderBinding = hasCmsBinding;
+            if (instance.Type == "notes" && !hasCmsBinding)
+            {
+                // Auch einzelne Widget-Partials benötigen ein Ziel. Die
+                // Page-Renderer ersetzt diese Fallback-Auswahl durch das
+                // tatsächlich auf der Seite vorhandene Postit.
+                model.PostitTarget = await FindLegacyPostitTargetAsync(instance, user, ct);
+            }
             var contentItemId = hasCmsBinding
                 ? NoteWidgetSettings.ReadContentItemId(instance.Config)
                 : null;
@@ -193,6 +200,21 @@ public sealed class WidgetRenderer(
             model.Files = widget;
         }
         return model;
+    }
+
+    private async Task<NoteWidgetTarget?> FindLegacyPostitTargetAsync(
+        WidgetInstance instance, HomeCloudUserContext user, CancellationToken cancellationToken)
+    {
+        var widgets = await store.ListAsync<WidgetInstance>(user.Id, HomeCloudKinds.Widget, cancellationToken);
+        var folder = NoteWidgetSettings.ReadFolder(instance.Config);
+        var postit = widgets
+            .Where(candidate => candidate.Type == "postit" && candidate.Id > 0 &&
+                !NoteWidgetSettings.HasContentItemId(candidate.Config) &&
+                NoteWidgetSettings.FolderEquals(NoteWidgetSettings.ReadFolder(candidate.Config), folder))
+            .OrderBy(candidate => Math.Abs(candidate.X - instance.X) + Math.Abs(candidate.Y - instance.Y))
+            .ThenBy(candidate => candidate.Id)
+            .FirstOrDefault();
+        return postit is null ? null : new NoteWidgetTarget(postit.Id);
     }
 
     private static IReadOnlyList<CmsNote> MapLegacyNotes(IEnumerable<Note> notes, MarkdownService markdown) =>

@@ -93,7 +93,63 @@ public sealed class HomeCloudPageRenderer(
                 Height = widgetPart.Height > 0 ? widgetPart.Height : 4,
             });
         }
+        ConnectNoteTargets(widgets);
         return widgets;
+    }
+
+    private static void ConnectNoteTargets(IReadOnlyList<HomeCloudWidgetViewModel> widgets)
+    {
+        var allWidgets = Flatten(widgets).ToList();
+        foreach (var notes in allWidgets.Where(widget => widget.Widget.Instance.Type == "notes"))
+        {
+            // Ein Fallback aus dem globalen Store darf nicht auf ein nicht
+            // mehr vorhandenes Postit zeigen. Nur die tatsächliche Page ist
+            // hier die verbindliche Widget-Auswahl.
+            notes.Widget.PostitTarget = null;
+            var postit = allWidgets.FirstOrDefault(candidate =>
+                candidate.Widget.Instance.Type == "postit" &&
+                candidate.Widget.HasCmsFolderBinding == notes.Widget.HasCmsFolderBinding &&
+                SameNoteFolder(notes.Widget, candidate.Widget));
+            if (postit is null)
+            {
+                continue;
+            }
+
+            var isCmsPostit = postit.Widget.HasCmsFolderBinding &&
+                !string.IsNullOrWhiteSpace(postit.Widget.CmsContentItemId);
+            notes.Widget.PostitTarget = new NoteWidgetTarget(
+                postit.Widget.Instance.Id,
+                isCmsPostit ? postit.Widget.CmsContentItemId : null);
+        }
+    }
+
+    private static bool SameNoteFolder(WidgetViewModel notes, WidgetViewModel postit)
+    {
+        if (notes.HasCmsFolderBinding || postit.HasCmsFolderBinding)
+        {
+            return notes.HasCmsFolderBinding == postit.HasCmsFolderBinding &&
+                string.Equals(notes.FolderContentItemId, postit.FolderContentItemId, StringComparison.Ordinal);
+        }
+        return NoteWidgetSettings.FolderEquals(notes.Folder, postit.Folder);
+    }
+
+    private static IEnumerable<HomeCloudWidgetViewModel> Flatten(
+        IEnumerable<HomeCloudWidgetViewModel> widgets)
+    {
+        foreach (var widget in widgets)
+        {
+            if (widget.IsColumn)
+            {
+                foreach (var child in Flatten(widget.Children))
+                {
+                    yield return child;
+                }
+            }
+            else
+            {
+                yield return widget;
+            }
+        }
     }
 
     private static int ColumnHeight(IReadOnlyList<HomeCloudWidgetViewModel> children)

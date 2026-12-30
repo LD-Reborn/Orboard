@@ -22,7 +22,8 @@ public sealed class CmsHomeController(
     IAuthorizationService authorizationService,
     HomeCloudPageRenderer pageRenderer,
     IAntiforgery antiforgery,
-    KnowledgeBaseSyncOutboxService outbox) : Controller
+    KnowledgeBaseSyncOutboxService outbox,
+    PageTreeService pageTree) : Controller
 {
     [HttpGet("/home")]
     public Task<IActionResult> Home() => Index();
@@ -72,6 +73,9 @@ public sealed class CmsHomeController(
             PageTitle = isPreview ? pageTitle : "Homecloud",
             UserName = user.Name,
             Widgets = widgets,
+            NavItems = await pageTree.GetNavigationAsync(User, HttpContext.RequestAborted),
+            CanManagePages = User.Identity?.IsAuthenticated == true &&
+                await pageTree.CanManageAnyAsync(User, HttpContext.RequestAborted),
             AntiForgeryToken = tokens.RequestToken ?? "",
             Error = pendingRemovals > 0
                 ? $"{pendingRemovals} KB-Bereinigungen sind noch ausstehend oder fehlgeschlagen."

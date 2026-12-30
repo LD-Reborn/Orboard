@@ -1,0 +1,145 @@
+/* Frontend-Verwaltung für Seiten und Ordner. */
+.page-manager-body {
+  min-height: 100vh;
+}
+
+.page-manager-back {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.page-manager {
+  display: grid;
+  gap: 1rem;
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 2rem;
+}
+
+.page-manager-panel {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--card);
+}
+
+.page-manager-panel h2 {
+  margin-top: 0;
+}
+
+.page-manager-success {
+  margin: 0;
+  color: var(--ok);
+}
+
+.page-manager-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.page-manager-form label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 10rem;
+  color: var(--muted);
+}
+
+.page-manager-form input:not([type="checkbox"]),
+.page-manager-form select {
+  min-height: 2.25rem;
+}
+
+.page-manager-check {
+  display: flex !important;
+  align-items: center;
+  min-width: auto !important;
+}
+
+.page-manager-item {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--raised);
+}
+
+.page-manager-item-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.page-manager-item-header code {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.page-manager-status {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.page-manager-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.page-manager-item-actions .page-manager-form {
+  flex: 1 1 60rem;
+}
+
+.page-manager-danger {
+  background: var(--error);
+  color: #fff;
+}
+
+.page-delete-modal {
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 35%);
+}
+
+.page-delete-modal::backdrop {
+  background: rgb(5 12 25 / 70%);
+  backdrop-filter: blur(2px);
+}
+
+.page-delete-modal-card {
+  padding: 1.5rem;
+}
+
+.page-delete-modal-card h2 {
+  margin-top: 0;
+}
+
+.page-delete-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 48rem) {
+  .page-manager-form,
+  .page-manager-item-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .page-manager-form label {
+    min-width: 0;
+  }
+}

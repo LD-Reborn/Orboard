@@ -73,6 +73,8 @@ public class HomeCloudPageViewModel
     public string PageTitle { get; set; } = "Homecloud";
     public string UserName { get; set; } = "";
     public IReadOnlyList<HomeCloudWidgetViewModel> Widgets { get; set; } = [];
+    public IReadOnlyList<PageNavigationItem> NavItems { get; set; } = [];
+    public bool CanManagePages { get; set; }
     public string AntiForgeryToken { get; set; } = "";
     public string? Error { get; set; }
 }
